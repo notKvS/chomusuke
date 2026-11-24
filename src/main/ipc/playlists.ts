@@ -1,6 +1,6 @@
+import { PlaylistError } from '../../core/playlists.ts'
 import type { Playlist } from '../../shared/types.ts'
 import { logger } from '../log.ts'
-import { PlaylistError } from '../playlists.ts'
 import { isInfoHash } from '../seeding.ts'
 import type { IpcDeps } from './deps.ts'
 import { handle } from './guard.ts'

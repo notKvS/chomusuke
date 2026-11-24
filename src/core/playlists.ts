@@ -1,7 +1,6 @@
-import { randomUUID } from 'node:crypto'
-import { isoDate, isRecord, sanitizeSongRef, text } from '../core/song-ref.ts'
 import type { Playlist, PlaylistSong } from '../shared/types.ts'
 import { readJsonFile, writeJsonFile } from './json-file.ts'
+import { isoDate, isRecord, sanitizeSongRef, text } from './song-ref.ts'
 
 /**
  * User playlists, kept in `<userData>/playlists.json`. A playlist can mix songs from any torrent and any source;
@@ -96,7 +95,13 @@ export class PlaylistStore {
   async create(name: unknown): Promise<Playlist> {
     if (this.playlists.length >= MAX_PLAYLISTS) throw new PlaylistError('That’s a lot of playlists already.')
     const now = new Date().toISOString()
-    const playlist: Playlist = { id: randomUUID(), name: sanitizeName(name), createdAt: now, updatedAt: now, songs: [] }
+    const playlist: Playlist = {
+      id: crypto.randomUUID(),
+      name: sanitizeName(name),
+      createdAt: now,
+      updatedAt: now,
+      songs: []
+    }
     this.playlists.push(playlist)
     await this.persist()
     return playlist

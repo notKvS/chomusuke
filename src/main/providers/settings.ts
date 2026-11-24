@@ -1,9 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { readJsonFile, writeJsonFile } from '../../core/json-file.ts'
 import { isPrivateHost } from '../../core/net.ts'
 import type { PluginOptionView, ProviderSettingsView } from '../../shared/types.ts'
-import { readJsonFile, writeJsonFile } from '../json-file.ts'
 import { logger } from '../log.ts'
 import { missingRequired, type PluginManifest, parseRepository } from '../plugin-host/manifest.ts'
 

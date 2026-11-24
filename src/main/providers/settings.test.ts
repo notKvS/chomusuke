@@ -3,7 +3,10 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
+import { installNodePlatform } from '../platform.ts'
 import { ProviderSettingsStore, type SecretBox, SettingsError, validateTorznabUrl } from './settings.ts'
+
+installNodePlatform()
 
 // Reversible fake: good enough to prove the key is never written in plain text.
 const box: SecretBox = {

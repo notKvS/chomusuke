@@ -3,7 +3,10 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
+import { installNodePlatform } from '../main/platform.ts'
 import { PlaylistError, PlaylistStore, sanitizePlaylist } from './playlists.ts'
+
+installNodePlatform()
 
 const A = 'a'.repeat(40)
 const B = 'b'.repeat(40)

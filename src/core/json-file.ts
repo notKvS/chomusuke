@@ -1,21 +1,22 @@
 // Reading and writing the app's own JSON files (settings, library, ratings, playlists, history) so that one damaged
 // file never silently costs the user their data. Each write keeps the version it replaces as `<file>.bak`.
-import { copyFile, readFile, rename, writeFile } from 'node:fs/promises'
-import path from 'node:path'
-import { isRecord } from '../core/song-ref.ts'
 import { logger } from './log.ts'
+import { baseName } from './paths.ts'
+import { files } from './platform.ts'
+import { isRecord } from './song-ref.ts'
 
 const log = logger('store')
 
 type Parsed = Record<string, unknown> | 'missing' | 'damaged'
 
 async function parse(file: string): Promise<Parsed> {
-  let text: string
+  let text: string | undefined
   try {
-    text = await readFile(file, 'utf8')
-  } catch (err) {
-    return (err as NodeJS.ErrnoException).code === 'ENOENT' ? 'missing' : 'damaged'
+    text = await files().readText(file)
+  } catch {
+    return 'damaged'
   }
+  if (text === undefined) return 'missing'
   try {
     const value: unknown = JSON.parse(text)
     return isRecord(value) ? value : 'damaged'
@@ -33,8 +34,10 @@ export async function readJsonFile(file: string): Promise<Record<string, unknown
   if (typeof main === 'object') return main
   if (main === 'damaged') {
     const aside = `${file}.corrupt-${Date.now()}`
-    await rename(file, aside).catch(() => {})
-    log.error(`${path.basename(file)} was damaged; kept it as ${path.basename(aside)}, using the last good copy`)
+    await files()
+      .rename(file, aside)
+      .catch(() => {})
+    log.error(`${baseName(file)} was damaged; kept it as ${baseName(aside)}, using the last good copy`)
   }
   const backup = await parse(`${file}.bak`)
   return typeof backup === 'object' ? backup : undefined
@@ -42,7 +45,8 @@ export async function readJsonFile(file: string): Promise<Record<string, unknown
 
 /** Replaces the file atomically, keeping the version it replaces as `<file>.bak`. */
 export async function writeJsonFile(file: string, body: string): Promise<void> {
-  await writeFile(`${file}.tmp`, body, { encoding: 'utf8', mode: 0o600 })
-  await copyFile(file, `${file}.bak`).catch(() => {}) // none yet on the first write
-  await rename(`${file}.tmp`, file)
+  const store = files()
+  await store.writeText(`${file}.tmp`, body)
+  await store.copy(file, `${file}.bak`).catch(() => {}) // none yet on the first write
+  await store.rename(`${file}.tmp`, file)
 }

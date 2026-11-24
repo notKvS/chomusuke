@@ -3,7 +3,10 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
+import { installNodePlatform } from '../main/platform.ts'
 import { readJsonFile, writeJsonFile } from './json-file.ts'
+
+installNodePlatform()
 
 async function withDir(run: (file: string, dir: string) => Promise<void>) {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'chomusuke-json-'))

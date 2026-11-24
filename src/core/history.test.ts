@@ -3,7 +3,10 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
+import { installNodePlatform } from '../main/platform.ts'
 import { leadArtist, PlayHistory, sanitizePlay } from './history.ts'
+
+installNodePlatform()
 
 async function withHistory(run: (history: PlayHistory, file: string) => Promise<void>) {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'chomusuke-history-'))

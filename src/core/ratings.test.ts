@@ -3,9 +3,12 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
-import { BACKUP_FORMAT, BackupError, buildBackup, parseBackup } from '../core/backup.ts'
+import { installNodePlatform } from '../main/platform.ts'
 import { normalizeText, songFingerprint } from '../shared/fingerprint.ts'
+import { BACKUP_FORMAT, BackupError, buildBackup, parseBackup } from './backup.ts'
 import { RatingsStore, sanitizeRatedSong } from './ratings.ts'
+
+installNodePlatform()
 
 const HASH = 'a'.repeat(40)
 const MAGNET = `magnet:?xt=urn:btih:${HASH}&dn=Album&tr=udp%3A%2F%2Ftracker.opentrackr.org%3A1337&tr=http%3A%2F%2F192.168.1.5%2Fannounce&x.pe=10.0.0.2:6881`
