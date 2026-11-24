@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto'
-import { FetchError, fetchBodyOrMagnet } from '../http.ts'
+import { FetchError, fetchBodyOrMagnet } from '../../core/http.ts'
+import { sanitizeThirdPartyMagnet, stripPrivateEndpoints } from '../../core/net.ts'
+import { parseSource, SourceError } from '../../core/source.ts'
 import { logger } from '../log.ts'
-import { sanitizeThirdPartyMagnet, stripPrivateEndpoints } from '../net.ts'
 import { type ChartWanted, wantedFromRef } from '../providers/chart-match.ts'
 import type { MusicProvider, Playable, ProviderResults } from '../providers/types.ts'
-import { parseSource, SourceError } from '../source.ts'
 import {
   hostAllowed,
   missingRequired,

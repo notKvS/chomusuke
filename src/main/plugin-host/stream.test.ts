@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { SourceError } from '../../core/source.ts'
 import type { HttpPlayable } from '../providers/types.ts'
-import { SourceError } from '../source.ts'
 import { type PluginManifest, parseRepository, sanitizeStreamAlbum, sanitizeStreamResults } from './manifest.ts'
 import { createPluginProvider, type PluginRuntime } from './provider.ts'
 

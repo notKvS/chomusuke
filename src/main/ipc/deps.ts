@@ -1,7 +1,8 @@
 import type { BrowserWindow, IpcMainInvokeEvent } from 'electron'
+import type { ArtistLookup } from '../../core/genres.ts'
+import type { SimilarSongs } from '../../core/similar.ts'
 import type { DiscordPresence } from '../discord.ts'
 import type { TorrentEngine } from '../engine.ts'
-import type { ArtistLookup } from '../genres.ts'
 import type { PlayHistory } from '../history.ts'
 import type { HttpSource } from '../http-source.ts'
 import type { PlaylistStore } from '../playlists.ts'
@@ -11,7 +12,6 @@ import type { ProviderRegistry } from '../providers/registry.ts'
 import type { ProviderSettingsStore } from '../providers/settings.ts'
 import type { RatingsStore } from '../ratings.ts'
 import type { SeedLibrary } from '../seeding.ts'
-import type { SimilarSongs } from '../similar.ts'
 import type { Updater } from '../updater.ts'
 
 /**

@@ -1,9 +1,9 @@
 // Checks shared by every IPC handler: who may call, and cleaning up what the renderer sends.
 import { type BrowserWindow, type IpcMainInvokeEvent, ipcMain } from 'electron'
+import { SourceError } from '../../core/source.ts'
 import type { Album, LoadResult, SourceHints } from '../../shared/types.ts'
 import { describeArgs, failureOf, logger } from '../log.ts'
 import type { SeedLibrary } from '../seeding.ts'
-import { SourceError } from '../source.ts'
 
 const log = logger('ipc')
 

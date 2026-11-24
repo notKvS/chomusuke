@@ -3,8 +3,8 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
+import { BACKUP_FORMAT, BackupError, buildBackup, parseBackup } from '../core/backup.ts'
 import { normalizeText, songFingerprint } from '../shared/fingerprint.ts'
-import { BACKUP_FORMAT, BackupError, buildBackup, parseBackup } from './backup.ts'
 import { RatingsStore, sanitizeRatedSong } from './ratings.ts'
 
 const HASH = 'a'.repeat(40)

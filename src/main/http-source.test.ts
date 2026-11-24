@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { after, before, test } from 'node:test'
+import { SourceError } from '../core/source.ts'
 import { HttpSource } from './http-source.ts'
 import type { HttpPlayable } from './providers/types.ts'
-import { SourceError } from './source.ts'
 import { startStreamServer } from './stream-server.ts'
 
 const ID = 'b'.repeat(40)

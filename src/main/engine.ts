@@ -2,10 +2,10 @@ import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 // Type-only: WebTorrent takes ~1 s to load, so it's imported when the first torrent is (see TorrentEngine.start).
 import type { Torrent, default as WebTorrent } from 'webtorrent'
+import { buildLibrary } from '../core/library.ts'
+import { SourceError } from '../core/source.ts'
 import type { Album, SourceHints, TorrentDetails, TorrentStats, Track } from '../shared/types.ts'
-import { buildLibrary } from './library.ts'
 import { logger } from './log.ts'
-import { SourceError } from './source.ts'
 import type { StreamableFile } from './stream-server.ts'
 
 const log = logger('torrent')

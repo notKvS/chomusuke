@@ -1,7 +1,7 @@
 import { XMLParser } from 'fast-xml-parser'
-import { FetchError, fetchBodyOrMagnet, fetchText } from '../http.ts'
-import { isPrivateHost, sanitizeThirdPartyMagnet, stripPrivateEndpoints } from '../net.ts'
-import { parseSource, SourceError } from '../source.ts'
+import { FetchError, fetchBodyOrMagnet, fetchText } from '../../core/http.ts'
+import { isPrivateHost, sanitizeThirdPartyMagnet, stripPrivateEndpoints } from '../../core/net.ts'
+import { parseSource, SourceError } from '../../core/source.ts'
 import type { MusicProvider, Playable, ProviderAlbum, ProviderResults } from './types.ts'
 
 /**

@@ -1,10 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { isPrivateHost } from '../../core/net.ts'
 import type { PluginOptionView, ProviderSettingsView } from '../../shared/types.ts'
 import { readJsonFile, writeJsonFile } from '../json-file.ts'
 import { logger } from '../log.ts'
-import { isPrivateHost } from '../net.ts'
 import { missingRequired, type PluginManifest, parseRepository } from '../plugin-host/manifest.ts'
 
 const log = logger('sources')

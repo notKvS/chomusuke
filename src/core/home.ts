@@ -1,7 +1,5 @@
 import type { ExploreSource, HomeShelf } from '../shared/types.ts'
 
-/** The Home shelves for what you listen to; see {@link planHome}. */
-
 /** Artists that get their own "More from …" shelf. */
 export const ARTIST_SHELVES = 2
 

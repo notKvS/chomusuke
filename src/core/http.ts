@@ -100,7 +100,13 @@ export async function fetchBodyOrMagnet(url: string | URL, options: CappedFetchO
       if (err instanceof FetchError) throw err
       throw new FetchError('network', err instanceof Error ? err.message : 'Network error')
     }
-    return { kind: 'body', body: Buffer.concat(chunks) }
+    const body = new Uint8Array(total)
+    let offset = 0
+    for (const chunk of chunks) {
+      body.set(chunk, offset)
+      offset += chunk.length
+    }
+    return { kind: 'body', body }
   }
   throw new FetchError('too-many-redirects', 'Too many redirects')
 }
@@ -112,7 +118,6 @@ export async function fetchCapped(url: string | URL, options: CappedFetchOptions
   return result.body
 }
 
-/** {@link fetchCapped}, decoded as UTF-8. */
 export async function fetchText(url: string | URL, options: CappedFetchOptions): Promise<string> {
   return new TextDecoder().decode(await fetchCapped(url, options))
 }

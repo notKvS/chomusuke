@@ -1,7 +1,7 @@
+import { isoDate, isRecord, text } from '../core/song-ref.ts'
 import { normalizeText, songFingerprint } from '../shared/fingerprint.ts'
 import type { PlayedSong } from '../shared/types.ts'
 import { readJsonFile, writeJsonFile } from './json-file.ts'
-import { isoDate, isRecord, text } from './song-ref.ts'
 
 /** The songs you played lately, kept in `<userData>/history.json` to suggest more of what you listen to. */
 

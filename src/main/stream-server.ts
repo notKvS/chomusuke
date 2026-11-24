@@ -2,8 +2,8 @@ import { randomBytes, timingSafeEqual } from 'node:crypto'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { pipeline, Readable } from 'node:stream'
+import { parseRange } from '../core/range.ts'
 import { logger } from './log.ts'
-import { parseRange } from './range.ts'
 
 const log = logger('stream')
 

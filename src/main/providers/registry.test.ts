@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { SourceError } from '../source.ts'
+import { SourceError } from '../../core/source.ts'
 import { ProviderRegistry } from './registry.ts'
 import { TorznabError } from './torznab.ts'
 import type { MusicProvider, ProviderAlbum } from './types.ts'

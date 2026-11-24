@@ -1,5 +1,5 @@
+import { isAudioFileName, titleFromFileName, trackKey } from '../../core/library.ts'
 import type { TrackAnnotation } from '../engine.ts'
-import { isAudioFileName, titleFromFileName, trackKey } from '../library.ts'
 import type { MusicProvider, ProviderAlbum, ProviderResults, ProviderSong } from './types.ts'
 
 /**

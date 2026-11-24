@@ -1,7 +1,7 @@
+import { isoDate, isRecord, sanitizeSongRef } from '../core/song-ref.ts'
 import { songId } from '../shared/fingerprint.ts'
 import type { RatedSong } from '../shared/types.ts'
 import { readJsonFile, writeJsonFile } from './json-file.ts'
-import { isoDate, isRecord, sanitizeSongRef } from './song-ref.ts'
 
 /** Liked and disliked songs, kept in `<userData>/ratings.json`. */
 

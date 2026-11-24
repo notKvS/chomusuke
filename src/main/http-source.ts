@@ -1,10 +1,10 @@
 import { lookup } from 'node:dns/promises'
 import { Readable } from 'node:stream'
+import { isPrivateHost } from '../core/net.ts'
+import { SourceError } from '../core/source.ts'
 import type { Album, SongRef, Track } from '../shared/types.ts'
 import { logger } from './log.ts'
-import { isPrivateHost } from './net.ts'
 import type { HttpPlayable, HttpTrack } from './providers/types.ts'
-import { SourceError } from './source.ts'
 import type { StreamableFile } from './stream-server.ts'
 
 const log = logger('http-source')

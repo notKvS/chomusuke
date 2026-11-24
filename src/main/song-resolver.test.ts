@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { SourceError } from '../core/source.ts'
 import type { Album, SongRef, Track } from '../shared/types.ts'
 import type { HttpPlayable, MusicProvider, Playable, ProviderAlbum } from './providers/types.ts'
 import { SongResolver, type SongSources } from './song-resolver.ts'
-import { SourceError } from './source.ts'
 
 const track = (key: string, title: string, extra: Partial<Track> = {}): Track => ({
   id: key,

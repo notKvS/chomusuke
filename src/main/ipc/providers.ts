@@ -1,5 +1,5 @@
+import { FetchError, fetchJson, fetchText } from '../../core/http.ts'
 import type { PluginKind, ProvidersResponse, TestResponse } from '../../shared/types.ts'
-import { FetchError, fetchJson, fetchText } from '../http.ts'
 import { logger } from '../log.ts'
 import { isBotCheckMessage } from '../plugin-host/challenge.ts'
 import { forKind, PluginError, type PluginManifest, parseRepository } from '../plugin-host/manifest.ts'

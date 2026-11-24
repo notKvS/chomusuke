@@ -2,8 +2,8 @@
 // file never silently costs the user their data. Each write keeps the version it replaces as `<file>.bak`.
 import { copyFile, readFile, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { isRecord } from '../core/song-ref.ts'
 import { logger } from './log.ts'
-import { isRecord } from './song-ref.ts'
 
 const log = logger('store')
 
