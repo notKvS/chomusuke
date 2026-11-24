@@ -66,6 +66,26 @@
           }
         }
       }
+    },
+    {
+      "includes": ["src/core/**", "!**/*.test.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["node:*", "electron", "electron-*", "webtorrent", "**/main/**"],
+                    "message": "src/core runs in the phone's webview too: go through src/core/platform.ts instead."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
     }
   ]
 }

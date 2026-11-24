@@ -26,6 +26,7 @@ import * as torrent from './ipc/torrent.ts'
 import * as updateIpc from './ipc/update.ts'
 import * as windowIpc from './ipc/window.ts'
 import { logger } from './log.ts'
+import { installNodePlatform } from './platform.ts'
 import { PlaylistStore } from './playlists.ts'
 import { BUNDLED_REPOSITORY, bundledPlugins } from './plugin-host/defaults.ts'
 import { hostPage, PluginHost, togglePluginDevTools } from './plugin-host/host.ts'
@@ -39,6 +40,7 @@ import { createSimilarSongs } from './similar.ts'
 import { type StreamServer, startStreamServer } from './stream-server.ts'
 import { Updater } from './updater.ts'
 
+installNodePlatform()
 const log = logger('app')
 watchForCrashes()
 log.info(

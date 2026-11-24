@@ -18,7 +18,8 @@
     "dev": "npm run build:plugins && electron-vite dev",
     "build": "npm run build:plugins && electron-vite build",
     "start": "npm run build:plugins && electron-vite preview",
-    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.plugins.json",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.plugins.json && tsc --noEmit -p tsconfig.core.json",
+    "check:core": "node --disable-warning=ExperimentalWarning scripts/check-core.ts",
     "test": "node --disable-warning=ExperimentalWarning --test \"src/**/*.test.ts\" \"plugins/test/*.test.ts\"",
     "build:plugins": "node --disable-warning=ExperimentalWarning plugins/build.ts",
     "lint": "biome check .",
@@ -28,6 +29,7 @@
     "dist:dir": "npm run build && electron-builder --dir"
   },
   "dependencies": {
+    "@noble/hashes": "2.4.0",
     "@xhayper/discord-rpc": "1.5.1",
     "electron-log": "5.4.4",
     "electron-updater": "6.8.11",
@@ -52,6 +54,7 @@
     "electron": "44.6.0",
     "electron-builder": "26.17.0",
     "electron-vite": "5.0.0",
+    "esbuild": "0.25.12",
     "lucide-react": "1.70.0",
     "node-forge": "1.4.3",
     "react": "19.2.8",
