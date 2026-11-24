@@ -1,10 +1,10 @@
-import { createHash } from 'node:crypto'
-import { FetchError, fetchBodyOrMagnet } from '../../core/http.ts'
-import { sanitizeThirdPartyMagnet, stripPrivateEndpoints } from '../../core/net.ts'
-import { parseSource, SourceError } from '../../core/source.ts'
+import { sha1Hex } from '../hash.ts'
+import { FetchError, fetchBodyOrMagnet } from '../http.ts'
 import { logger } from '../log.ts'
+import { sanitizeThirdPartyMagnet, stripPrivateEndpoints } from '../net.ts'
 import { type ChartWanted, wantedFromRef } from '../providers/chart-match.ts'
 import type { MusicProvider, Playable, ProviderResults } from '../providers/types.ts'
+import { parseSource, SourceError } from '../source.ts'
 import {
   hostAllowed,
   missingRequired,
@@ -189,7 +189,7 @@ function createStreamProvider(
         return {
           kind: 'http',
           // Stable per plugin and source id, so reopening an album gives the same album.
-          id: createHash('sha1').update(`${manifest.id}:${id}`).digest('hex'),
+          id: sha1Hex(`${manifest.id}:${id}`),
           origin: { provider: pluginProviderId(manifest), id },
           title: opened.title ?? album.title,
           artist: opened.artist ?? album.artist,

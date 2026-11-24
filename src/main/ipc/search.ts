@@ -1,7 +1,7 @@
+import { findTrack } from '../../core/providers/chart-match.ts'
 import { SourceError } from '../../core/source.ts'
 import type { BrowseResponse, ExploreOverview, LoadResult, SearchResponse } from '../../shared/types.ts'
 import { logger } from '../log.ts'
-import { findTrack } from '../providers/chart-match.ts'
 import type { IpcDeps } from './deps.ts'
 import { handle, MAX_QUERY_LENGTH, toResult } from './guard.ts'
 import { playableToAlbum } from './sources.ts'

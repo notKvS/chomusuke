@@ -1,5 +1,12 @@
 import type { ChartRegion, SourceCategory, SourceHints } from '../../shared/types.ts'
-import type { TrackAnnotation } from '../engine.ts'
+
+/** What a provider knows about a track beyond its file name, by track key. */
+export interface TrackAnnotation {
+  title?: string
+  artist?: string
+  trackNo?: number
+  duration?: number
+}
 
 /**
  * A music provider turns a text query into albums/songs and turns a chosen album into something playable.

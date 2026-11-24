@@ -3,6 +3,7 @@ import path from 'node:path'
 // Type-only: WebTorrent takes ~1 s to load, so it's imported when the first torrent is (see TorrentEngine.start).
 import type { Torrent, default as WebTorrent } from 'webtorrent'
 import { buildLibrary } from '../core/library.ts'
+import type { TrackAnnotation } from '../core/providers/types.ts'
 import { SourceError } from '../core/source.ts'
 import type { Album, SourceHints, TorrentDetails, TorrentStats, Track } from '../shared/types.ts'
 import { logger } from './log.ts'
@@ -33,13 +34,6 @@ const MAX_PIECE_LENGTH = 64 * 1024 * 1024
 /** Files listed in the details panel; the rest are only counted. */
 const MAX_DETAIL_FILES = 500
 const MAX_DETAIL_TRACKERS = 50
-
-export interface TrackAnnotation {
-  title?: string
-  artist?: string
-  trackNo?: number
-  duration?: number
-}
 
 interface LoadedTorrent {
   torrent: Torrent

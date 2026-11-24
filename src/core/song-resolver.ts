@@ -1,8 +1,8 @@
-import { SourceError } from '../core/source.ts'
 import type { Album, SongRef } from '../shared/types.ts'
 import { logger } from './log.ts'
 import { type ChartWanted, chartQueries, findTrack, rankReleases } from './providers/chart-match.ts'
 import type { MusicProvider, Playable, ProviderAlbum } from './providers/types.ts'
+import { SourceError } from './source.ts'
 
 const log = logger('songs')
 

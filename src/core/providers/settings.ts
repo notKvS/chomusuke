@@ -1,10 +1,10 @@
-import { createHash, randomUUID } from 'node:crypto'
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
-import path from 'node:path'
-import { readJsonFile, writeJsonFile } from '../../core/json-file.ts'
-import { isPrivateHost } from '../../core/net.ts'
 import type { PluginOptionView, ProviderSettingsView } from '../../shared/types.ts'
+import { sha256Hex } from '../hash.ts'
+import { readJsonFile, writeJsonFile } from '../json-file.ts'
 import { logger } from '../log.ts'
+import { isPrivateHost } from '../net.ts'
+import { dirName, joinPath } from '../paths.ts'
+import { files } from '../platform.ts'
 import { missingRequired, type PluginManifest, parseRepository } from '../plugin-host/manifest.ts'
 
 const log = logger('sources')
@@ -47,7 +47,7 @@ type StoredProvider =
     }
   | StoredPlugin
 
-/** What the registry needs to build providers; only ever lives in the main process. */
+/** What the registry needs to build providers; never sent to the UI (it holds decrypted keys and plugin code). */
 export type EnabledProvider =
   | { type: 'archive' }
   | { type: 'torznab'; id: string; name: string; url: string; apiKey: string }
@@ -66,8 +66,6 @@ const API_KEY = /^[\x21-\x7e]{1,200}$/
 const ID = /^torznab-[a-f0-9]{8}$/
 const MAX_PLUGINS = 50
 const MAX_OPTION_LENGTH = 500
-
-const sha256 = (text: string) => createHash('sha256').update(text).digest('hex')
 
 /** Repositories may use plain http only on the user's own network. */
 export function validateRepositoryUrl(raw: unknown): { url: string; privateHttp: boolean } {
@@ -146,14 +144,14 @@ export class ProviderSettingsStore {
   private readonly box: SecretBox
   private readonly pluginsDir: string
 
-  constructor(file: string, box: SecretBox, pluginsDir = path.join(path.dirname(file), 'plugins')) {
+  constructor(file: string, box: SecretBox, pluginsDir = joinPath(dirName(file), 'plugins')) {
     this.file = file
     this.box = box
     this.pluginsDir = pluginsDir
   }
 
   private codeFile(manifest: PluginManifest): string {
-    return path.join(this.pluginsDir, `${manifest.id}.js`)
+    return joinPath(this.pluginsDir, `${manifest.id}.js`)
   }
 
   /** Loads saved settings; unreadable or invalid entries are dropped rather than trusted. */
@@ -205,8 +203,9 @@ export class ProviderSettingsStore {
         return undefined
       const { url, privateHttp } = validateRepositoryUrl(item.repository)
       const [manifest] = parseRepository([toRawManifest(item.manifest as unknown as PluginManifest)], url, privateHttp)
-      const code = await readFile(this.codeFile(manifest), 'utf8')
-      if (sha256(code) !== item.codeSha256) {
+      const code = await files().readText(this.codeFile(manifest))
+      if (code === undefined) throw new Error('its code file is missing')
+      if (sha256Hex(code) !== item.codeSha256) {
         log.error(`plugin ${manifest.id} was modified on disk; skipping it`)
         return undefined
       }
@@ -249,12 +248,12 @@ export class ProviderSettingsStore {
     const added = installs.filter(({ manifest }) => !installed.has(`plugin-${manifest.id}`)).length
     if (installed.size + added > MAX_PLUGINS) throw new SettingsError('That’s enough plugins.')
 
-    await mkdir(this.pluginsDir, { recursive: true })
+    await files().makeDir(this.pluginsDir)
     for (const { manifest, code } of installs) {
       const id = `plugin-${manifest.id}`
       this.dismissed.delete(manifest.id)
       const index = this.entries.findIndex(e => e.id === id)
-      await writeFile(this.codeFile(manifest), code, 'utf8')
+      await files().writeText(this.codeFile(manifest), code)
       this.codes.set(manifest.id, code)
       const previous = index >= 0 ? this.entries[index] : undefined
       // Saved options/secrets only carry over to an update of the same plugin: same repository and the
@@ -271,7 +270,7 @@ export class ProviderSettingsStore {
         enabled: kept?.enabled ?? manifest.enabledByDefault,
         repository,
         manifest,
-        codeSha256: sha256(code),
+        codeSha256: sha256Hex(code),
         options: Object.fromEntries(Object.entries(kept?.options ?? {}).filter(([key]) => key in manifest.options)),
         secrets: Object.fromEntries(
           Object.entries(kept?.secrets ?? {}).filter(([key]) => manifest.options[key]?.secret)
@@ -293,7 +292,7 @@ export class ProviderSettingsStore {
       const entry = this.entries.find(e => e.id === `plugin-${manifest.id}`)
       if (!entry) return !this.dismissed.has(manifest.id)
       if (entry.type !== 'plugin' || entry.repository !== repository) return false
-      return entry.codeSha256 !== sha256(code) || entry.manifest.version !== manifest.version
+      return entry.codeSha256 !== sha256Hex(code) || entry.manifest.version !== manifest.version
     })
     if (pending.length > 0) await this.installPlugins(repository, pending, true)
   }
@@ -420,7 +419,7 @@ export class ProviderSettingsStore {
     }
     const entry: StoredProvider = {
       type: 'torznab',
-      id: config.id ?? `torznab-${randomUUID().slice(0, 8)}`,
+      id: config.id ?? `torznab-${crypto.randomUUID().slice(0, 8)}`,
       name: config.name,
       url: config.url,
       enabled: true,
@@ -472,7 +471,7 @@ export class ProviderSettingsStore {
     if (entry.type === 'plugin') {
       this.dismissed.add(entry.manifest.id)
       this.codes.delete(entry.manifest.id)
-      await rm(this.codeFile(entry.manifest), { force: true })
+      await files().remove(this.codeFile(entry.manifest))
     }
     await this.persist()
   }

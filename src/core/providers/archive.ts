@@ -1,6 +1,5 @@
-import { isAudioFileName, titleFromFileName, trackKey } from '../../core/library.ts'
-import type { TrackAnnotation } from '../engine.ts'
-import type { MusicProvider, ProviderAlbum, ProviderResults, ProviderSong } from './types.ts'
+import { isAudioFileName, titleFromFileName, trackKey } from '../library.ts'
+import type { MusicProvider, ProviderAlbum, ProviderResults, ProviderSong, TrackAnnotation } from './types.ts'
 
 /**
  * Internet Archive provider: every item there ships a .torrent with HTTP web seeds, and its catalogue

@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
-import { installNodePlatform } from '../platform.ts'
+import { installNodePlatform } from '../../main/platform.ts'
 import { ProviderSettingsStore, type SecretBox, SettingsError, validateTorznabUrl } from './settings.ts'
 
 installNodePlatform()
@@ -469,4 +469,32 @@ test('the order of sources can be changed; it is kept across restarts and decide
     await assert.rejects(store.reorder([]), SettingsError)
     await assert.rejects(store.reorder('plugin-one'), SettingsError)
     assert.deepEqual(ids(), ['plugin-three', indexer, 'archive', 'plugin-one', 'plugin-two'])
+  }))
+
+test('a plugin whose code file was deleted is skipped on load', () =>
+  withStore(async (store, file) => {
+    const { parseRepository } = await import('../plugin-host/manifest.ts')
+    const [manifest] = parseRepository(
+      [
+        {
+          manifestVersion: 1,
+          id: 'demo',
+          name: 'Demo',
+          version: '1.0.0',
+          type: 'torrent',
+          code: 'demo.js',
+          hosts: ['example.org']
+        }
+      ],
+      'https://example.org/index.json'
+    )
+    await store.installPlugins('https://example.org/index.json', [{ manifest, code: 'export default {}' }])
+    await rm(path.join(path.dirname(file), 'plugins', 'demo.js'))
+
+    const reloaded = new ProviderSettingsStore(file, box)
+    await reloaded.load()
+    assert.equal(
+      reloaded.list().some(p => p.id === 'plugin-demo'),
+      false
+    )
   }))

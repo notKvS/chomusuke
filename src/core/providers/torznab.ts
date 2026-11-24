@@ -1,7 +1,7 @@
 import { XMLParser } from 'fast-xml-parser'
-import { FetchError, fetchBodyOrMagnet, fetchText } from '../../core/http.ts'
-import { isPrivateHost, sanitizeThirdPartyMagnet, stripPrivateEndpoints } from '../../core/net.ts'
-import { parseSource, SourceError } from '../../core/source.ts'
+import { FetchError, fetchBodyOrMagnet, fetchText } from '../http.ts'
+import { isPrivateHost, sanitizeThirdPartyMagnet, stripPrivateEndpoints } from '../net.ts'
+import { parseSource, SourceError } from '../source.ts'
 import type { MusicProvider, Playable, ProviderAlbum, ProviderResults } from './types.ts'
 
 /**
@@ -147,7 +147,7 @@ export function toAlbum(item: TorznabItem): ProviderAlbum | undefined {
   if (!item.magnet && !item.link && !item.infoHash) return undefined
   const tags = [...new Set([...item.title.matchAll(TAG_PATTERN)].map(m => m[1].toUpperCase().replace(/[- ]/g, '')))]
   return {
-    // Kept in the main process only: the renderer gets an opaque id for this album.
+    // Never sent to the UI: it gets an opaque id for this album.
     ref: JSON.stringify({ magnet: item.magnet, link: item.link, infoHash: item.infoHash }),
     title: item.title,
     year: /[([](19\d{2}|20\d{2})[)\]]/.exec(item.title)?.[1],

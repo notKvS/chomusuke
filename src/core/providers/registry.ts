@@ -1,8 +1,8 @@
-import { createHash } from 'node:crypto'
-import { SourceError } from '../../core/source.ts'
 import { parseRegion } from '../../shared/regions.ts'
 import type { ExploreOverview, ProviderSection, SearchAlbum, SearchResults, SearchSong } from '../../shared/types.ts'
+import { sha256Hex } from '../hash.ts'
 import { logger } from '../log.ts'
+import { SourceError } from '../source.ts'
 import { type ChartWanted, chartQueries, chartRef, rankReleases, wantedFromRef } from './chart-match.ts'
 import { TorznabError } from './torznab.ts'
 import type { MusicProvider, Playable, ProviderAlbum, ProviderResults } from './types.ts'
@@ -330,7 +330,7 @@ export class ProviderRegistry {
 
   private remember(provider: MusicProvider, album: ProviderAlbum): SearchAlbum {
     // Stable per provider+locator, so the same album keeps its id across searches.
-    const id = `${provider.id}:${createHash('sha256').update(album.ref).digest('hex').slice(0, 24)}`
+    const id = `${provider.id}:${sha256Hex(album.ref).slice(0, 24)}`
     this.results.delete(id)
     this.results.set(id, { provider, album })
     if (this.results.size > MAX_REMEMBERED_RESULTS) {

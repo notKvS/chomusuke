@@ -3,8 +3,8 @@
 // lookups a minute, so past that a lookup is skipped (the card keeps its placeholder) rather than queued; what's
 // found, and what's known to have no cover, is remembered for the session.
 
-import { fetchJson } from '../../core/http.ts'
 import { normalizeText } from '../../shared/fingerprint.ts'
+import { fetchJson } from '../http.ts'
 import type { ProviderAlbum } from './types.ts'
 
 const ITUNES = 'https://itunes.apple.com/search'
