@@ -28,7 +28,8 @@
     "dist": "npm run build && electron-builder",
     "dist:dir": "npm run build && electron-builder --dir",
     "mobile:dev": "tauri dev",
-    "mobile:android": "tauri android dev"
+    "mobile:android": "tauri android dev",
+    "tauri": "tauri"
   },
   "dependencies": {
     "@noble/hashes": "2.4.0",
