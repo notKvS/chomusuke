@@ -1,0 +1,10 @@
+body {
+  font-family: system-ui, sans-serif;
+  margin: 24px 16px;
+  background: #111;
+  color: #eee;
+}
+
+audio {
+  width: 100%;
+}
