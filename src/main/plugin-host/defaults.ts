@@ -35,7 +35,7 @@ import torrentgalaxy from '../../../plugins/dist/torrentgalaxy.js?raw'
 import youtubeMusic from '../../../plugins/dist/youtube-music.js?raw'
 import youtubeMusicCharts from '../../../plugins/dist/youtube-music-charts.js?raw'
 import repository from '../../../plugins/index.json?raw'
-import { type PluginManifest, parseRepository } from './manifest.ts'
+import { type PluginManifest, parseRepository } from '../../core/plugin-host/manifest.ts'
 
 /** Pseudo repository URL for bundled plugins (`.invalid` never resolves, so it can't be fetched). */
 export const BUNDLED_REPOSITORY = 'https://bundled.chomusuke.invalid/plugins/index.json'

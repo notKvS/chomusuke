@@ -18,6 +18,8 @@
     "electron.vite.config.ts",
     "src/main/**/*",
     "src/preload/**/*",
+    "src/core/**/*",
+    "scripts/**/*",
     "src/shared/**/*",
     "plugins/build.ts",
     "plugins/test/**/*",

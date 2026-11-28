@@ -1,9 +1,9 @@
 import parseTorrent from 'parse-torrent'
+import { SourceError } from '../../core/source.ts'
 import type { Album, LibraryResponse, LibraryView } from '../../shared/types.ts'
 import type { TorrentEngine } from '../engine.ts'
 import { logger } from '../log.ts'
 import { isInfoHash, type LibraryEntry, LibraryError, type SeedLibrary } from '../seeding.ts'
-import { SourceError } from '../source.ts'
 import type { IpcDeps } from './deps.ts'
 import { handle, toResult } from './guard.ts'
 

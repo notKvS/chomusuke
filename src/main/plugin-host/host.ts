@@ -1,12 +1,12 @@
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { BrowserWindow, ipcMain, type Session, session } from 'electron'
+import { CookieJar } from '../../core/plugin-host/cookie-jar.ts'
+import { applyPluginHeaders } from '../../core/plugin-host/headers.ts'
+import { hostAllowed, PluginError, type PluginManifest } from '../../core/plugin-host/manifest.ts'
+import type { PluginMethod, PluginRuntime } from '../../core/plugin-host/provider.ts'
 import { logger } from '../log.ts'
 import { openBotCheckWindow } from './challenge.ts'
-import { CookieJar } from './cookie-jar.ts'
-import { applyPluginHeaders } from './headers.ts'
-import { hostAllowed, PluginError, type PluginManifest } from './manifest.ts'
-import type { PluginMethod, PluginRuntime } from './provider.ts'
 
 const log = logger('plugins')
 

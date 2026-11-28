@@ -1,6 +1,6 @@
 import { BrowserWindow, type Cookie, session } from 'electron'
+import { hostAllowed } from '../../core/plugin-host/manifest.ts'
 import { logger } from '../log.ts'
-import { hostAllowed } from './manifest.ts'
 
 const log = logger('plugins')
 

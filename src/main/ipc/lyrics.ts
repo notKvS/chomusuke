@@ -1,8 +1,8 @@
 import { app } from 'electron'
+import { fetchJson } from '../../core/http.ts'
+import { LYRICS_HOST, LyricsFinder } from '../../core/lyrics.ts'
 import type { LyricsQuery, LyricsResponse } from '../../shared/types.ts'
-import { fetchJson } from '../http.ts'
 import { logger } from '../log.ts'
-import { LYRICS_HOST, LyricsFinder } from '../lyrics.ts'
 import type { IpcDeps } from './deps.ts'
 import { handle } from './guard.ts'
 

@@ -1,0 +1,28 @@
+[package]
+name = "chomusuke-mobile"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+# The Android app loads the Rust side as a shared library; the desktop window links it as a normal crate.
+name = "chomusuke_mobile_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+anyhow = "1"
+axum = "0.8"
+getrandom = "0.3"
+# rust-tls instead of the default native TLS: OpenSSL is painful to build for Android.
+librqbit = { version = "9.1", default-features = false, features = ["rust-tls"] }
+serde = { version = "1", features = ["derive"] }
+tauri = { version = "2", features = [] }
+tokio = { version = "1", features = ["full"] }
+tokio-util = { version = "0.7", features = ["io"] }
+
+[dev-dependencies]
+reqwest = { version = "0.12", default-features = false }
+tempfile = "3"

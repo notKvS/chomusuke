@@ -1,9 +1,9 @@
+import { MBID } from '../../core/genres.ts'
+import { leadArtist, sanitizePlay } from '../../core/history.ts'
+import { ARTIST_SHELVES, planHome } from '../../core/home.ts'
+import { pickSongs, type SimilarSong } from '../../core/similar.ts'
 import { songFingerprint } from '../../shared/fingerprint.ts'
 import type { HomeShelf, SearchAlbum } from '../../shared/types.ts'
-import { MBID } from '../genres.ts'
-import { leadArtist, sanitizePlay } from '../history.ts'
-import { ARTIST_SHELVES, planHome } from '../home.ts'
-import { pickSongs, type SimilarSong } from '../similar.ts'
 import type { IpcDeps } from './deps.ts'
 import { handle } from './guard.ts'
 

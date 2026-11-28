@@ -9,7 +9,7 @@ import {
   parseRepository,
   sanitizeStreamAlbum,
   sanitizeStreamResults
-} from '../../src/main/plugin-host/manifest.ts'
+} from '../../src/core/plugin-host/manifest.ts'
 import plugin, {
   CLIENTS,
   pickAudio,

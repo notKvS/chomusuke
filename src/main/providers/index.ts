@@ -1,11 +1,11 @@
-import { fetchJson } from '../http.ts'
-import type { PluginManifest } from '../plugin-host/manifest.ts'
-import { createPluginProvider, type FindRelease, type PluginRuntime } from '../plugin-host/provider.ts'
-import { fetchTorrentFile } from '../torrent-fetch.ts'
-import { createArchiveProvider, isArchiveHost, type JsonFetcher } from './archive.ts'
-import type { EnabledProvider } from './settings.ts'
-import { createTorznabProvider } from './torznab.ts'
-import type { MusicProvider } from './types.ts'
+import { fetchJson } from '../../core/http.ts'
+import type { PluginManifest } from '../../core/plugin-host/manifest.ts'
+import { createPluginProvider, type FindRelease, type PluginRuntime } from '../../core/plugin-host/provider.ts'
+import { createArchiveProvider, isArchiveHost, type JsonFetcher } from '../../core/providers/archive.ts'
+import type { EnabledProvider } from '../../core/providers/settings.ts'
+import { createTorznabProvider } from '../../core/providers/torznab.ts'
+import type { MusicProvider } from '../../core/providers/types.ts'
+import { fetchTorrentFile } from '../../core/torrent-fetch.ts'
 
 const ARCHIVE_TIMEOUT_MS = 10_000
 

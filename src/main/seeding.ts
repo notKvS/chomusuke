@@ -1,8 +1,8 @@
 import type { Dirent } from 'node:fs'
 import { cp, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { readJsonFile, writeJsonFile } from '../core/json-file.ts'
 import type { SharingSettings } from '../shared/types.ts'
-import { readJsonFile, writeJsonFile } from './json-file.ts'
 
 /**
  * Music this app keeps on disk and seeds, so listeners share with each other. Two kinds of album:

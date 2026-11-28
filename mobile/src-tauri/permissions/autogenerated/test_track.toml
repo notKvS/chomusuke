@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-test-track"
+description = "Enables the test_track command without any pre-configured scope."
+commands.allow = ["test_track"]
+
+[[permission]]
+identifier = "deny-test-track"
+description = "Denies the test_track command without any pre-configured scope."
+commands.deny = ["test_track"]
