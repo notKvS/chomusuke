@@ -107,6 +107,7 @@ class PlayerPlugin(private val activity: Activity) : Plugin(activity) {
       .put("buffering", player.playbackState == Player.STATE_BUFFERING)
       .put("position", player.currentPosition / 1000.0)
       .put("duration", if (duration == C.TIME_UNSET) 0.0 else duration / 1000.0)
+      .put("buffered", player.bufferedPosition / 1000.0)
       .put("index", player.currentMediaItemIndex)
       .put("title", player.mediaMetadata.title?.toString())
       .put("error", player.playerError?.message)

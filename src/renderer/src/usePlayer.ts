@@ -28,7 +28,33 @@ function savedVolume(): number {
   }
 }
 
-function bufferedAhead(audio: HTMLAudioElement): number {
+/** What the player shows on the lock screen or notification, for an output the OS media session can't reach. */
+export interface TrackDescription {
+  title: string
+  artist?: string
+  album?: string
+  artworkUrl?: string
+}
+
+/** The part of an <audio> element the player drives; the phone plays through a native player behind the same shape. */
+export type AudioOutput = Pick<
+  HTMLAudioElement,
+  | 'src'
+  | 'play'
+  | 'pause'
+  | 'paused'
+  | 'currentTime'
+  | 'duration'
+  | 'volume'
+  | 'muted'
+  | 'buffered'
+  | 'error'
+  | 'preload'
+  | 'addEventListener'
+  | 'removeEventListener'
+> & { describe?(meta: TrackDescription): void }
+
+function bufferedAhead(audio: AudioOutput): number {
   const { buffered, currentTime } = audio
   for (let i = 0; i < buffered.length; i++) {
     if (buffered.start(i) <= currentTime && currentTime <= buffered.end(i)) return buffered.end(i)
@@ -48,10 +74,12 @@ function bufferedAhead(audio: HTMLAudioElement): number {
 export function usePlayer(
   onError: (message: string) => void,
   shouldSkip: (track: Track) => boolean = () => false,
-  onEdge: (direction: 1 | -1) => boolean = () => false
+  onEdge: (direction: 1 | -1) => boolean = () => false,
+  createAudio: () => AudioOutput = () => new Audio()
 ) {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the output is created once, whatever `createAudio` a later render passes
   const audio = useMemo(() => {
-    const element = new Audio()
+    const element = createAudio()
     element.preload = 'auto'
     element.volume = savedVolume()
     return element
@@ -107,6 +135,7 @@ export function usePlayer(
       log.info(`playing “${track.title}” (${track.id}) from “${album.title}”`)
       patch({ album, index, duration: 0, isBuffering: true })
       time.set({ currentTime: 0, bufferedEnd: 0 })
+      audio.describe?.({ title: track.title, artist: track.artist, album: album.title, artworkUrl: album.coverUrl })
       audio.src = track.url
       audio.play().catch((err: unknown) => {
         // Switching tracks quickly aborts the previous play() — that's expected.

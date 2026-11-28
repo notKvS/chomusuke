@@ -1,0 +1,259 @@
+/** The `state` event of the Android player plugin (PlayerPlugin.kt); times in seconds. */
+export interface NativeState {
+  playing: boolean
+  buffering: boolean
+  position: number
+  duration: number
+  buffered: number
+  index: number
+  title: string | null
+  error: string | null
+}
+
+export type Invoke = (cmd: string, args?: Record<string, unknown>) => Promise<unknown>
+
+export interface NativePlayer {
+  invoke: Invoke
+  listen: (cb: (state: NativeState) => void) => void
+}
+
+const TICK_MS = 250
+/** Media3 can stop a hair short of the duration it reported. */
+const END_SLACK_S = 0.5
+
+// Structural stand-ins for the DOM's TimeRanges and MediaError: this module is also checked by the DOM-less node
+// project (through its test), so the `AudioOutput` check lives in native-audio-tauri.ts.
+interface Ranges {
+  readonly length: number
+  start(index: number): number
+  end(index: number): number
+}
+
+interface PlayerError {
+  readonly code: number
+  readonly message: string
+  readonly MEDIA_ERR_ABORTED: 1
+  readonly MEDIA_ERR_NETWORK: 2
+  readonly MEDIA_ERR_DECODE: 3
+  readonly MEDIA_ERR_SRC_NOT_SUPPORTED: 4
+}
+
+const emptyRanges: Ranges = {
+  length: 0,
+  start: () => {
+    throw new RangeError('no buffered range')
+  },
+  end: () => {
+    throw new RangeError('no buffered range')
+  }
+}
+
+function bufferedTo(end: number): Ranges {
+  if (end <= 0) return emptyRanges
+  return { length: 1, start: () => 0, end: () => end }
+}
+
+function mediaError(message: string): PlayerError {
+  return {
+    code: 4,
+    message,
+    MEDIA_ERR_ABORTED: 1,
+    MEDIA_ERR_NETWORK: 2,
+    MEDIA_ERR_DECODE: 3,
+    MEDIA_ERR_SRC_NOT_SUPPORTED: 4
+  }
+}
+
+/**
+ * An <audio>-shaped front for the Android Media3 player, so `usePlayer` drives it unchanged. Native `state` events
+ * arrive only on player changes, so the position is extrapolated while playing.
+ */
+export class NativeAudio extends EventTarget {
+  preload: '' | 'none' | 'metadata' | 'auto' = 'auto'
+  readonly #invoke: Invoke
+  #src = ''
+  #meta: { title: string; artist?: string } | undefined
+  #paused = true
+  #playing = false
+  #buffering = false
+  #position = 0
+  #positionAt = 0
+  #duration = Number.NaN
+  #bufferedEnd = 0
+  #error: PlayerError | null = null
+  /** Set by a playing state, so a stale end state left over from the previous track can't end the new one. */
+  #canEnd = false
+  #ended = false
+  #ticker: ReturnType<typeof setInterval> | undefined
+  #volume = 1
+  #muted = false
+
+  constructor(player: NativePlayer) {
+    super()
+    this.#invoke = player.invoke
+    player.listen(state => this.#onState(state))
+  }
+
+  /** Media3 shows the title and artist on the lock screen and notification. */
+  describe(meta: { title: string; artist?: string }): void {
+    this.#meta = meta
+  }
+
+  get src(): string {
+    return this.#src
+  }
+
+  /** Always replaces the queue, so the same URL again starts the track over. */
+  set src(url: string) {
+    this.#src = url
+    this.#stopTicking()
+    this.#paused = true
+    this.#playing = false
+    this.#buffering = false
+    this.#position = 0
+    this.#positionAt = Date.now()
+    this.#duration = Number.NaN
+    this.#bufferedEnd = 0
+    this.#error = null
+    this.#canEnd = false
+    this.#ended = false
+    const track = { url, title: this.#meta?.title, artist: this.#meta?.artist }
+    void this.#send('plugin:player|set_queue', { tracks: [track], start: 0 })
+  }
+
+  async play(): Promise<void> {
+    // Media3 stays at the end on play(); an <audio> element starts over.
+    if (this.#ended) this.currentTime = 0
+    await this.#invoke('plugin:player|play')
+  }
+
+  pause(): void {
+    void this.#send('plugin:player|pause')
+  }
+
+  get paused(): boolean {
+    return this.#paused
+  }
+
+  get currentTime(): number {
+    if (!this.#playing) return this.#position
+    const now = this.#position + (Date.now() - this.#positionAt) / 1000
+    return Number.isFinite(this.#duration) ? Math.min(now, this.#duration) : now
+  }
+
+  set currentTime(position: number) {
+    this.#position = position
+    this.#positionAt = Date.now()
+    this.#ended = false
+    void this.#send('plugin:player|seek', { position })
+    this.#emit('timeupdate')
+    this.#emit('seeked')
+  }
+
+  get duration(): number {
+    return this.#duration
+  }
+
+  get buffered(): Ranges {
+    return bufferedTo(this.#bufferedEnd)
+  }
+
+  get error(): PlayerError | null {
+    return this.#error
+  }
+
+  /** Stored only: the phone's volume is the system's. */
+  get volume(): number {
+    return this.#volume
+  }
+
+  set volume(volume: number) {
+    this.#volume = volume
+    this.#emit('volumechange')
+  }
+
+  get muted(): boolean {
+    return this.#muted
+  }
+
+  set muted(muted: boolean) {
+    this.#muted = muted
+    this.#emit('volumechange')
+  }
+
+  #onState(state: NativeState): void {
+    if (this.#error) return
+    const wasPlaying = this.#playing
+    const wasBuffering = this.#buffering
+    this.#playing = state.playing
+    this.#buffering = state.buffering
+    this.#position = state.position
+    this.#positionAt = Date.now()
+
+    if (state.error) {
+      this.#stopTicking()
+      this.#paused = true
+      this.#error = mediaError(state.error)
+      this.#emit('error')
+      return
+    }
+
+    const duration = state.duration > 0 ? state.duration : Number.NaN
+    if (!Object.is(duration, this.#duration)) {
+      this.#duration = duration
+      this.#emit('durationchange')
+    }
+    if (state.buffered !== this.#bufferedEnd) {
+      this.#bufferedEnd = state.buffered
+      this.#emit('progress')
+    }
+    if (state.buffering && !wasBuffering) this.#emit('waiting')
+    if (!state.buffering && wasBuffering) this.#emit('canplay')
+    if (state.playing && !wasPlaying) {
+      this.#paused = false
+      this.#canEnd = true
+      this.#emit('playing')
+      this.#startTicking()
+    }
+    if (!state.playing && wasPlaying) {
+      this.#stopTicking()
+      // A stall keeps the element playing (it fires `waiting`); anything else is a pause, the system's included.
+      if (!state.buffering) {
+        this.#paused = true
+        this.#emit('pause')
+      }
+    }
+    this.#emit('timeupdate')
+
+    const atEnd = Number.isFinite(duration) && state.position >= duration - END_SLACK_S
+    if (this.#canEnd && !state.playing && !state.buffering && atEnd) {
+      this.#canEnd = false
+      this.#ended = true
+      this.#paused = true
+      this.#emit('ended')
+    }
+  }
+
+  #startTicking(): void {
+    this.#stopTicking()
+    this.#ticker = setInterval(() => this.#emit('timeupdate'), TICK_MS)
+  }
+
+  #stopTicking(): void {
+    clearInterval(this.#ticker)
+    this.#ticker = undefined
+  }
+
+  #emit(type: string): void {
+    this.dispatchEvent(new Event(type))
+  }
+
+  /** Logged, not thrown, like an <audio> element's setters; a track that never starts trips usePlayer's stall timer. */
+  async #send(cmd: string, args?: Record<string, unknown>): Promise<void> {
+    try {
+      await this.#invoke(cmd, args)
+    } catch (err) {
+      console.warn(`[player] ${cmd} failed:`, err)
+    }
+  }
+}
