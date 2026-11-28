@@ -20,9 +20,23 @@ async fn test_track(track: tauri::State<'_, TestTrack>) -> Result<String, String
         .unwrap_or_else(|| Err("the self-test never finished".into()))
 }
 
+/// Registers PlayerPlugin.kt. The page calls its commands directly; Tauri forwards them to Kotlin.
+#[cfg(target_os = "android")]
+fn native_player() -> tauri::plugin::TauriPlugin<tauri::Wry> {
+    tauri::plugin::Builder::new("player")
+        .setup(|_, api| {
+            api.register_android_plugin("com.chomusuke.app", "PlayerPlugin")?;
+            Ok(())
+        })
+        .build()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(native_player());
+    builder
         .setup(|app| {
             let dir = app.path().app_cache_dir()?.join("selftest");
             let (done, ready) = watch::channel(None);
