@@ -5,6 +5,7 @@
   "identifier": "com.chomusuke.app",
   "build": {
     "frontendDist": "../dist",
+    "beforeDevCommand": { "script": "npm run mobile:ui", "wait": true },
     "beforeBuildCommand": "npm run mobile:ui"
   },
   "app": {

@@ -28,8 +28,8 @@
     "dist": "npm run build && electron-builder",
     "dist:dir": "npm run build && electron-builder --dir",
     "mobile:ui": "vite build --config mobile/vite.config.ts",
-    "mobile:dev": "tauri dev",
-    "mobile:android": "tauri android dev",
+    "mobile:dev": "tauri dev --features fixture",
+    "mobile:android": "tauri android dev --features fixture",
     "tauri": "tauri"
   },
   "dependencies": {
