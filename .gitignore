@@ -11,6 +11,7 @@ dist/
 *.key
 credentials*
 secrets*
+!SecretsPlugin.kt
 
 # Built plugin bundles (npm run build:plugins)
 plugins/dist/

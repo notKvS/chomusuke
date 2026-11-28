@@ -1,12 +1,12 @@
 import { invoke } from '@tauri-apps/api/core'
-import { appDataDir } from '@tauri-apps/api/path'
+import { appDataDir, join } from '@tauri-apps/api/path'
 import * as fs from '@tauri-apps/plugin-fs'
 import { fetch as httpFetch } from '@tauri-apps/plugin-http'
 import { type FileStore, installPlatform, type Logger } from '../../src/core/platform.ts'
 import type { SecretBox } from '../../src/core/providers/settings.ts'
 import { createSecretBox, fromBase64 } from './secret-box.ts'
 
-// Paths are absolute under appDataDir(); the fs scope only allows $APPDATA/**.
+// Paths are absolute under the data dir; the fs scope only allows $APPDATA/core, away from prefs and the torrent cache.
 const tauriFiles: FileStore = {
   async readText(path) {
     try {
@@ -59,7 +59,7 @@ async function phoneSecretBox(): Promise<SecretBox> {
     const { key } = await invoke<{ key: string }>('plugin:secrets|data_key')
     return createSecretBox(fromBase64(key))
   } catch (err) {
-    logger('secrets').warn('No data key, so secrets can’t be saved:', err)
+    logger('secrets').error('No data key, so secrets can’t be saved:', err)
     return noSecretBox
   }
 }
@@ -67,5 +67,7 @@ async function phoneSecretBox(): Promise<SecretBox> {
 /** Must run before anything reads the app's files or the network. */
 export async function installTauriPlatform(): Promise<{ dataDir: string; secretBox: SecretBox }> {
   installPlatform({ files: tauriFiles, logger, fetch: tauriFetch })
-  return { dataDir: await appDataDir(), secretBox: await phoneSecretBox() }
+  const dataDir = await join(await appDataDir(), 'core')
+  await tauriFiles.makeDir(dataDir)
+  return { dataDir, secretBox: await phoneSecretBox() }
 }

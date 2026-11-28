@@ -43,25 +43,27 @@ class SecretsPlugin(private val activity: Activity) : Plugin(activity) {
   @Synchronized
   private fun loadOrCreateDataKey(): ByteArray {
     val prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    // A wrapped key without its Keystore key throws instead of being replaced: a new key would orphan saved secrets.
-    prefs.getString(WRAPPED_KEY, null)?.let { return unwrap(Base64.decode(it, Base64.NO_WRAP)) }
+    val stored = prefs.getString(WRAPPED_KEY, null)
+    val keystoreKey = keystoreKey()
+    // A Keystore key that can't unwrap throws instead of minting a new data key, which would orphan saved secrets.
+    // Without a Keystore key (prefs copied to a new device, Keystore wiped) the old key is lost anyway, so start over.
+    if (stored != null && keystoreKey != null) return unwrap(keystoreKey, Base64.decode(stored, Base64.NO_WRAP))
 
     val dataKey = ByteArray(32).also { SecureRandom().nextBytes(it) }
-    val wrapped = Base64.encodeToString(wrap(dataKey), Base64.NO_WRAP)
+    val wrapped = Base64.encodeToString(wrap(keystoreKey ?: createKeystoreKey(), dataKey), Base64.NO_WRAP)
     // commit, not apply: the key must be on disk before any secret is encrypted with it.
     check(prefs.edit().putString(WRAPPED_KEY, wrapped).commit()) { "Couldn't save the data key" }
     return dataKey
   }
 
   /** iv | ciphertext; the Keystore picks the IV. */
-  private fun wrap(dataKey: ByteArray): ByteArray {
+  private fun wrap(key: SecretKey, dataKey: ByteArray): ByteArray {
     val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-    cipher.init(Cipher.ENCRYPT_MODE, keystoreKey() ?: createKeystoreKey())
+    cipher.init(Cipher.ENCRYPT_MODE, key)
     return cipher.iv + cipher.doFinal(dataKey)
   }
 
-  private fun unwrap(wrapped: ByteArray): ByteArray {
-    val key = keystoreKey() ?: error("The Keystore key for saved secrets is gone")
+  private fun unwrap(key: SecretKey, wrapped: ByteArray): ByteArray {
     val cipher = Cipher.getInstance("AES/GCM/NoPadding")
     cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(GCM_TAG_BITS, wrapped, 0, GCM_IV_BYTES))
     return cipher.doFinal(wrapped, GCM_IV_BYTES, wrapped.size - GCM_IV_BYTES)
