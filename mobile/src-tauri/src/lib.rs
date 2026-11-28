@@ -4,12 +4,20 @@ mod fixture;
 mod range;
 mod stream;
 
-use engine::{AddSource, Engine, TorrentMeta, TorrentStats};
+use engine::{AddError, AddSource, Engine, TorrentMeta, TorrentStats};
 use tauri::{Manager, State};
 
 #[tauri::command]
-async fn torrent_add(source: AddSource, engine: State<'_, Engine>) -> Result<TorrentMeta, String> {
+async fn torrent_add(
+    source: AddSource,
+    engine: State<'_, Engine>,
+) -> Result<TorrentMeta, AddError> {
     engine.add(source).await
+}
+
+#[tauri::command]
+async fn torrent_remove(info_hash: String, engine: State<'_, Engine>) -> Result<(), String> {
+    engine.remove(&info_hash).await
 }
 
 #[tauri::command]
@@ -66,6 +74,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             torrent_add,
+            torrent_remove,
             torrent_stats,
             media_base,
             #[cfg(feature = "fixture")]

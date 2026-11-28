@@ -16,14 +16,61 @@ const META = {
   magnet: MAGNET
 }
 
-function fakeEngine() {
+function fakeEngine({ meta = META as object, addError }: { meta?: object; addError?: unknown } = {}) {
   const calls: { cmd: string; args?: Record<string, unknown> }[] = []
   const invoke: Invoke = async <T>(cmd: string, args?: Record<string, unknown>) => {
     calls.push({ cmd, args })
-    return META as T
+    if (cmd === 'torrent_add' && addError !== undefined) throw addError
+    return (cmd === 'torrent_add' ? meta : null) as T
   }
   return { calls, torrents: new PhoneTorrents(invoke, BASE) }
 }
+
+const NO_PEERS = 'No peers answered for this torrent. It may be dead — try another one.'
+const UNSAFE_PATHS = 'This torrent contains unsafe file paths and was blocked.'
+const INVALID = "That isn't a valid torrent."
+
+for (const { name, error, message, logged } of [
+  { name: 'no peers', error: { kind: 'noPeers' }, message: NO_PEERS, logged: false },
+  {
+    name: 'unsafe paths',
+    error: { kind: 'unsafePaths', detail: 'path traversal detected, ".." in filename' },
+    message: UNSAFE_PATHS,
+    logged: true
+  },
+  {
+    name: 'any other engine error',
+    error: { kind: 'invalid', detail: 'error decoding torrent' },
+    message: INVALID,
+    logged: true
+  },
+  { name: 'an unexpected error shape', error: new Error('IPC broke'), message: INVALID, logged: true },
+  { name: 'an unknown kind', error: { kind: 'later', detail: 'new' }, message: INVALID, logged: true }
+]) {
+  test(`a failed add shows the desktop message for ${name}`, async t => {
+    const warn = t.mock.method(console, 'warn', () => {})
+    const { torrents } = fakeEngine({ addError: error })
+
+    await assert.rejects(torrents.load(MAGNET), { name: 'SourceError', message })
+
+    assert.equal(warn.mock.callCount() > 0, logged)
+    if (logged)
+      assert.ok(
+        warn.mock.calls.some(c => (c.arguments as unknown[]).includes(error)),
+        'the raw error is logged'
+      )
+  })
+}
+
+test('a torrent the album builder rejects is removed from the engine', async t => {
+  t.mock.method(console, 'warn', () => {})
+  const noAudio = { ...META, files: [{ path: 'Album/notes.txt', length: 10 }] }
+  const { calls, torrents } = fakeEngine({ meta: noAudio })
+
+  await assert.rejects(torrents.load(MAGNET), { message: "This torrent doesn't contain any playable audio." })
+
+  assert.deepEqual(calls.at(-1), { cmd: 'torrent_remove', args: { infoHash: 'abc123' } })
+})
 
 test('load builds the album from the engine metadata', async () => {
   const { calls, torrents } = fakeEngine()

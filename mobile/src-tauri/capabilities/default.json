@@ -5,6 +5,7 @@
   "permissions": [
     "core:default",
     "allow-torrent-add",
+    "allow-torrent-remove",
     "allow-torrent-stats",
     "allow-media-base",
     "allow-fixture-magnet",

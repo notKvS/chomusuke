@@ -1,5 +1,5 @@
-// The phone's torrent engine: one rqbit session whose torrents the stream server reads from. Only media files are
-// downloaded, as only they are ever played or shown.
+// The phone's torrent engine: one rqbit session whose torrents the stream server reads from. As on the desktop, nothing
+// downloads until it is streamed, and nothing is uploaded.
 use std::{net::SocketAddr, path::Path, str::FromStr, sync::Arc, time::Duration};
 
 use anyhow::Context;
@@ -9,7 +9,7 @@ use librqbit::{
 use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
 use serde::{Deserialize, Serialize};
 
-/// Same table as `MEDIA_TYPES` in src/core/torrent-album.ts: the files that are downloaded and served.
+/// Same table as `MEDIA_TYPES` in src/core/torrent-album.ts: the files that are served.
 pub const MEDIA_TYPES: [(&str, &str); 12] = [
     ("mp3", "audio/mpeg"),
     ("m4a", "audio/mp4"),
@@ -26,7 +26,6 @@ pub const MEDIA_TYPES: [(&str, &str); 12] = [
 ];
 
 const METADATA_TIMEOUT: Duration = Duration::from_secs(90);
-const NO_PEERS: &str = "No peers answered for this torrent. It may be dead — try another one.";
 
 /// The MIME type of a media file, or `None` for anything else. Same extension rule as the core's `extensionOf`.
 pub fn media_type(path: &str) -> Option<&'static str> {
@@ -42,6 +41,36 @@ pub fn media_type(path: &str) -> Option<&'static str> {
 pub enum AddSource {
     Magnet { magnet: String },
     Torrent { torrent: Vec<u8> },
+}
+
+/// Why a torrent couldn't be added. The page turns the kind into the desktop's message (mobile/ui/torrents.ts).
+#[derive(Debug, Serialize)]
+#[serde(tag = "kind", content = "detail", rename_all = "camelCase")]
+pub enum AddError {
+    NoPeers,
+    UnsafePaths(String),
+    Invalid(String),
+}
+
+impl AddError {
+    fn from_engine(e: anyhow::Error) -> AddError {
+        // rqbit rejects these itself when it validates the metadata, before the core's own path check sees the files.
+        let unsafe_paths = e.chain().any(|cause| {
+            matches!(
+                cause.downcast_ref::<librqbit_core::Error>(),
+                Some(
+                    librqbit_core::Error::BadTorrentPathTraversal
+                        | librqbit_core::Error::BadTorrentSeparatorInName
+                )
+            )
+        });
+        let detail = format!("{e:#}");
+        if unsafe_paths {
+            AddError::UnsafePaths(detail)
+        } else {
+            AddError::Invalid(detail)
+        }
+    }
 }
 
 #[derive(Serialize)]
@@ -92,9 +121,10 @@ impl Engine {
         #[cfg(feature = "fixture")]
         let fixture = crate::fixture::start(&dir.join("fixture")).await?;
         #[cfg(feature = "fixture")]
-        let (options, initial_peers) = (crate::fixture::offline(None), vec![fixture.peer]);
+        let (mut options, initial_peers) = (crate::fixture::offline(None), vec![fixture.peer]);
         #[cfg(not(feature = "fixture"))]
-        let (options, initial_peers) = (online(), Vec::new());
+        let (mut options, initial_peers) = (online(), Vec::new());
+        options.disable_upload = true;
 
         let session = Session::new_with_opts(downloads, options).await?;
         let media_base = crate::stream::start(session.clone()).await?;
@@ -117,12 +147,23 @@ impl Engine {
         &self.fixture.magnet
     }
 
-    pub async fn add(&self, source: AddSource) -> Result<TorrentMeta, String> {
+    pub async fn add(&self, source: AddSource) -> Result<TorrentMeta, AddError> {
         let torrent = tokio::time::timeout(METADATA_TIMEOUT, self.find_or_add(source))
             .await
-            .map_err(|_| NO_PEERS.to_owned())?
-            .map_err(|e| format!("{e:#}"))?;
-        describe(&torrent).map_err(|e| format!("{e:#}"))
+            .map_err(|_| AddError::NoPeers)?
+            .map_err(AddError::from_engine)?;
+        describe(&torrent).map_err(AddError::from_engine)
+    }
+
+    /// Drops a torrent the page can't build an album from, with whatever it fetched. An unknown hash is already gone.
+    pub async fn remove(&self, info_hash: &str) -> Result<(), String> {
+        let Some(torrent) = find(&self.session, info_hash) else {
+            return Ok(());
+        };
+        self.session
+            .delete(torrent.id().into(), true)
+            .await
+            .map_err(|e| format!("{e:#}"))
     }
 
     async fn find_or_add(&self, source: AddSource) -> anyhow::Result<Arc<ManagedTorrent>> {
@@ -141,7 +182,7 @@ impl Engine {
             AddSource::Torrent { torrent } => AddTorrent::from_bytes(torrent),
         };
 
-        // The files to download are only known once the metadata is: list first, then add with that selection.
+        // List first for the info hash, which names the sub-folder, then add.
         let listing = self
             .session
             .add_torrent(
@@ -156,17 +197,11 @@ impl Engine {
         let AddTorrentResponse::ListOnly(listing) = listing else {
             anyhow::bail!("the torrent was added instead of listed");
         };
-        let only_files = listing
-            .info
-            .iter_file_details()
-            .enumerate()
-            .filter(|(_, f)| media_type(&f.filename.to_vec().join("/")).is_some())
-            .map(|(index, _)| index)
-            .collect();
         let mut initial_peers = self.initial_peers.clone();
         initial_peers.extend(listing.seen_peers);
         let options = AddTorrentOptions {
-            only_files: Some(only_files),
+            // Nothing selected: rqbit still streams unselected files, fetching only the pieces a stream reads.
+            only_files: Some(Vec::new()),
             initial_peers: Some(initial_peers),
             // Two torrents may share a name; a folder per info hash keeps their files apart.
             sub_folder: Some(listing.info_hash.as_string()),
@@ -285,6 +320,43 @@ mod tests {
         assert_eq!(media_type("Album/notes.txt"), None);
         assert_eq!(media_type("Album.mp3/notes"), None);
     }
+
+    #[test]
+    fn rqbit_path_checks_are_unsafe_paths_and_the_rest_invalid() {
+        let traversal =
+            anyhow::Error::from(librqbit_core::Error::BadTorrentPathTraversal).context("adding");
+        assert!(matches!(
+            AddError::from_engine(traversal),
+            AddError::UnsafePaths(_)
+        ));
+        let separator = anyhow::Error::from(librqbit_core::Error::BadTorrentSeparatorInName);
+        assert!(matches!(
+            AddError::from_engine(separator),
+            AddError::UnsafePaths(_)
+        ));
+        let other = anyhow::Error::from(librqbit_core::Error::BadTorrentNoFiles);
+        assert!(matches!(
+            AddError::from_engine(other),
+            AddError::Invalid(detail) if detail == "no files in torrent"
+        ));
+    }
+
+    #[test]
+    fn add_errors_reach_the_page_as_kind_and_detail() {
+        let json = |e: AddError| serde_json::to_value(e).unwrap();
+        assert_eq!(
+            json(AddError::NoPeers),
+            serde_json::json!({ "kind": "noPeers" })
+        );
+        assert_eq!(
+            json(AddError::UnsafePaths("why".into())),
+            serde_json::json!({ "kind": "unsafePaths", "detail": "why" })
+        );
+        assert_eq!(
+            json(AddError::Invalid("why".into())),
+            serde_json::json!({ "kind": "invalid", "detail": "why" })
+        );
+    }
 }
 
 #[cfg(all(test, feature = "fixture"))]
@@ -361,16 +433,90 @@ mod fixture_tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
-    async fn only_media_files_are_downloaded() {
+    async fn only_what_is_streamed_is_downloaded() {
         let dir = tempfile::tempdir().unwrap();
         let (engine, meta) = engine_with_fixture_album(dir.path()).await;
-        let notes = index_of(&meta, "Chomusuke Fixture/notes.txt");
-
         let torrent = find(&engine.session, &meta.info_hash).unwrap();
-        let mut only = torrent.only_files().unwrap();
-        only.sort_unstable();
-        let expected: Vec<usize> = (0..meta.files.len()).filter(|&i| i != notes).collect();
-        assert_eq!(only, expected);
+        assert_eq!(torrent.only_files(), Some(vec![]));
+
+        // Time for the seeder to send anything an eager download would have asked for.
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        let downloaded = torrent.stats().file_progress;
+        assert_eq!(downloaded.iter().sum::<u64>(), 0, "{downloaded:?}");
+
+        let mid = index_of(&meta, "Chomusuke Fixture/02 - Mid Tone.wav");
+        let url = format!("{}/{}/{mid}", engine.media_base(), meta.info_hash);
+        let res = reqwest::Client::new()
+            .get(&url)
+            .header("Range", "bytes=0-65535")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(res.status(), 206);
+        assert_eq!(
+            &res.bytes().await.unwrap()[..],
+            &tone_wav(440.0, TONE_SECONDS)[..65_536]
+        );
+
+        let downloaded = torrent.stats().file_progress;
+        assert!(downloaded[mid] >= 65_536, "{downloaded:?}");
+        for (index, file) in meta.files.iter().enumerate().filter(|(i, _)| *i != mid) {
+            // At most the piece a neighbour shares with the streamed track.
+            assert!(
+                downloaded[index] <= u64::from(meta.piece_length),
+                "{}: {downloaded:?}",
+                file.path
+            );
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_removed_torrent_is_gone() {
+        let dir = tempfile::tempdir().unwrap();
+        let (engine, meta) = engine_with_fixture_album(dir.path()).await;
+
+        let mid = index_of(&meta, "Chomusuke Fixture/02 - Mid Tone.wav");
+        engine.remove(&meta.info_hash).await.unwrap();
+
+        assert!(engine.stats().is_empty());
+        let url = format!("{}/{}/{mid}", engine.media_base(), meta.info_hash);
+        let res = reqwest::Client::new().get(&url).send().await.unwrap();
+        assert_eq!(res.status(), 404);
+        // Removing twice, as two pages loading the same bad torrent would, is not an error.
+        engine.remove(&meta.info_hash).await.unwrap();
+    }
+
+    /// A .torrent whose one file is `Album/../escape.mp3`, written by hand: no tool makes one.
+    fn traversal_torrent() -> Vec<u8> {
+        let mut torrent = b"d4:infod5:filesld6:lengthi1e4:pathl2:..10:escape.mp3eee4:name5:Album12:piece lengthi16384e6:pieces20:".to_vec();
+        torrent.extend_from_slice(&[0; 20]);
+        torrent.extend_from_slice(b"ee");
+        torrent
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn bad_torrents_are_told_apart_and_not_added() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = Engine::start(&dir.path().join("torrents")).await.unwrap();
+
+        let traversal = engine
+            .add(AddSource::Torrent {
+                torrent: traversal_torrent(),
+            })
+            .await
+            .err();
+        assert!(
+            matches!(traversal, Some(AddError::UnsafePaths(_))),
+            "{traversal:?}"
+        );
+        let garbage = engine
+            .add(AddSource::Torrent {
+                torrent: b"not a torrent".to_vec(),
+            })
+            .await
+            .err();
+        assert!(matches!(garbage, Some(AddError::Invalid(_))), "{garbage:?}");
+        assert!(engine.stats().is_empty());
     }
 
     #[tokio::test(flavor = "multi_thread")]

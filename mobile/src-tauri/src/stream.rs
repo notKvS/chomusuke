@@ -96,7 +96,7 @@ async fn respond(
     let Some(torrent) = find(&server.session, info_hash) else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    // Only media files are downloaded, so only they can be served.
+    // Only media files are ever played or shown, so only they are served.
     let Ok(Some(mime)) = torrent.with_metadata(|meta| {
         meta.file_infos
             .get(index)

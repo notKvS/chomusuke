@@ -1,14 +1,33 @@
 import type { SongInfo, TorrentSource } from '../../src/core/api/deps.ts'
+import { logger } from '../../src/core/log.ts'
 import type { TrackAnnotation } from '../../src/core/providers/types.ts'
 import { SourceError } from '../../src/core/source.ts'
 import { albumFromTorrent, type TorrentMeta } from '../../src/core/torrent-album.ts'
 import type { Album, SourceHints } from '../../src/shared/types.ts'
+
+const log = logger('torrents')
 
 /** Tauri's `invoke`, narrowed to what the engine's commands take. */
 export type Invoke = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>
 
 interface EngineTorrent extends TorrentMeta {
   magnet: string
+}
+
+/** What `torrent_add` rejects with: `AddError` in mobile/src-tauri/src/engine.rs. */
+type AddError = { kind: 'noPeers' } | { kind: 'unsafePaths' | 'invalid'; detail: string }
+
+const isAddError = (err: unknown): err is AddError =>
+  typeof err === 'object' && err !== null && ['noPeers', 'unsafePaths', 'invalid'].includes((err as AddError).kind)
+
+/** The desktop's message for each way an add fails (src/main/engine.ts, src/core/torrent-album.ts). */
+function addErrorMessage(err: unknown): string {
+  if (isAddError(err) && err.kind === 'noPeers') {
+    return 'No peers answered for this torrent. It may be dead — try another one.'
+  }
+  log.warn('the engine refused a torrent:', err)
+  if (isAddError(err) && err.kind === 'unsafePaths') return 'This torrent contains unsafe file paths and was blocked.'
+  return "That isn't a valid torrent."
 }
 
 /** The albums of the Rust (rqbit) engine; the engine serves their files itself, so only the album is kept here. */
@@ -29,11 +48,19 @@ export class PhoneTorrents implements TorrentSource {
     try {
       meta = await this.invoke<EngineTorrent>('torrent_add', { source })
     } catch (err) {
-      throw new SourceError(typeof err === 'string' ? err : "That isn't a valid torrent.")
+      throw new SourceError(addErrorMessage(err))
     }
     const existing = this.loaded.get(meta.infoHash)
     if (existing) return existing.album
-    const { album } = albumFromTorrent(meta, hints, this.mediaBaseUrl)
+    let album: Album
+    try {
+      album = albumFromTorrent(meta, hints, this.mediaBaseUrl).album
+    } catch (err) {
+      // As on the desktop, a torrent that can't be played doesn't stay connected to its peers.
+      log.warn(`${meta.infoHash} (“${meta.name}”) can't be played:`, err)
+      await this.invoke('torrent_remove', { infoHash: meta.infoHash }).catch(e => log.warn('removing it failed:', e))
+      throw err
+    }
     this.loaded.set(meta.infoHash, { album, magnet: meta.magnet })
     return album
   }

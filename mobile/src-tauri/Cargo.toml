@@ -21,8 +21,11 @@ tauri-build = { version = "2", features = [] }
 anyhow = "1"
 axum = "0.8"
 getrandom = "0.3"
-# rust-tls instead of the default native TLS: OpenSSL is painful to build for Android.
-librqbit = { version = "9.1", default-features = false, features = ["rust-tls"] }
+# rust-tls instead of the default native TLS: OpenSSL is painful to build for Android. disable-upload: the phone
+# doesn't share, as Settings → Sharing says.
+librqbit = { version = "9.1", default-features = false, features = ["rust-tls", "disable-upload"] }
+# Only for its error type, to tell unsafe file paths from other bad torrents.
+librqbit-core = { version = "9.1", default-features = false }
 percent-encoding = "2"
 serde = { version = "1", features = ["derive"] }
 tauri = { version = "2", features = [] }
@@ -33,4 +36,5 @@ tokio-util = { version = "0.7", features = ["io"] }
 
 [dev-dependencies]
 reqwest = { version = "0.12", default-features = false }
+serde_json = "1"
 tempfile = "3"
