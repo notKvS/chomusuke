@@ -224,9 +224,10 @@ export function usePlayer(
     return () => clearInterval(timer)
   }, [state.isBuffering, state.index])
 
-  // OS media controls (media keys, Windows media flyout).
+  // OS media controls (media keys, Windows media flyout). Android's WebView has no Media Session API.
   useEffect(() => {
-    const session = navigator.mediaSession
+    const session = navigator.mediaSession as MediaSession | undefined
+    if (!session) return
     session.setActionHandler('play', toggle)
     session.setActionHandler('pause', toggle)
     session.setActionHandler('nexttrack', next)
@@ -236,7 +237,7 @@ export function usePlayer(
 
   const track = state.album?.tracks[state.index] ?? null
   useEffect(() => {
-    if (!track || !state.album) return
+    if (!track || !state.album || !navigator.mediaSession) return
     navigator.mediaSession.metadata = new MediaMetadata({
       title: track.title,
       artist: track.artist ?? '',

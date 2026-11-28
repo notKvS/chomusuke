@@ -16,6 +16,8 @@
   },
   "include": [
     "electron.vite.config.ts",
+    "mobile/vite.config.ts",
+    "mobile/ui/**/*.test.ts",
     "src/main/**/*",
     "src/preload/**/*",
     "src/core/**/*",

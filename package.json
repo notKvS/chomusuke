@@ -18,7 +18,7 @@
     "dev": "npm run build:plugins && electron-vite dev",
     "build": "npm run build:plugins && electron-vite build",
     "start": "npm run build:plugins && electron-vite preview",
-    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.plugins.json && tsc --noEmit -p tsconfig.core.json",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.plugins.json && tsc --noEmit -p tsconfig.core.json && tsc --noEmit -p tsconfig.mobile.json",
     "check:core": "node --disable-warning=ExperimentalWarning scripts/check-core.ts",
     "test": "node --disable-warning=ExperimentalWarning --test \"src/**/*.test.ts\" \"plugins/test/*.test.ts\" \"mobile/ui/**/*.test.ts\"",
     "build:plugins": "node --disable-warning=ExperimentalWarning plugins/build.ts",
@@ -27,6 +27,7 @@
     "format": "biome format --write .",
     "dist": "npm run build && electron-builder",
     "dist:dir": "npm run build && electron-builder --dir",
+    "mobile:ui": "vite build --config mobile/vite.config.ts",
     "mobile:dev": "tauri dev",
     "mobile:android": "tauri android dev",
     "tauri": "tauri"
