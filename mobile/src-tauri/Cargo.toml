@@ -9,6 +9,11 @@ publish = false
 name = "chomusuke_mobile_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+[features]
+# An offline seeder of a generated album inside the app, for tests and emulator checks: no DHT, trackers or local
+# discovery, so nothing leaves the device.
+fixture = []
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
@@ -18,6 +23,7 @@ axum = "0.8"
 getrandom = "0.3"
 # rust-tls instead of the default native TLS: OpenSSL is painful to build for Android.
 librqbit = { version = "9.1", default-features = false, features = ["rust-tls"] }
+percent-encoding = "2"
 serde = { version = "1", features = ["derive"] }
 tauri = { version = "2", features = [] }
 tokio = { version = "1", features = ["full"] }

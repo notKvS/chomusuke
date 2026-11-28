@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-fixture-magnet"
+description = "Enables the fixture_magnet command without any pre-configured scope."
+commands.allow = ["fixture_magnet"]
+
+[[permission]]
+identifier = "deny-fixture-magnet"
+description = "Denies the fixture_magnet command without any pre-configured scope."
+commands.deny = ["fixture_magnet"]

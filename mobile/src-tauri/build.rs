@@ -12,7 +12,13 @@ fn main() {
         ])
         .default_permission(tauri_build::DefaultPermissionRule::AllowAllCommands);
     // Declaring a plugin makes Tauri check app commands against the ACL too, so they need permissions as well.
-    let app = tauri_build::AppManifest::new().commands(&["test_track"]);
+    let app = tauri_build::AppManifest::new().commands(&[
+        "torrent_add",
+        "torrent_stats",
+        "media_base",
+        // Only exists in `fixture` builds; a permission for a missing command is harmless.
+        "fixture_magnet",
+    ]);
     tauri_build::try_build(
         tauri_build::Attributes::new()
             .plugin("player", player)
