@@ -1,10 +1,12 @@
 import { mkdir, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { app, BrowserWindow, safeStorage, session } from 'electron'
+import { createCoreApi } from '../core/api/index.ts'
 import { createArtistLookup } from '../core/genres.ts'
 import { PlayHistory } from '../core/history.ts'
 import { PlaylistStore } from '../core/playlists.ts'
 import type { PluginManifest } from '../core/plugin-host/manifest.ts'
+import { buildProviders } from '../core/providers/build.ts'
 import { CoverFinder } from '../core/providers/covers.ts'
 import { ProviderRegistry } from '../core/providers/registry.ts'
 import { ProviderSettingsStore, type SecretBox } from '../core/providers/settings.ts'
@@ -200,25 +202,48 @@ function registerIpc(
   settings: ProviderSettingsStore,
   updater: Updater
 ): void {
-  const deps: IpcDeps = {
-    assertTrustedSender: trustedSenderGuard(() => mainWindow),
-    mainWindow: () => mainWindow,
+  const rebuildProviders = () => {
+    const enabled = settings.enabled()
+    registry.setProviders(
+      buildProviders(enabled, {
+        pluginRuntime,
+        findRelease: (wanted, signal) => registry.findRelease(wanted, signal)
+      })
+    )
+    disposeUnusedHosts(new Set(enabled.flatMap(p => (p.type === 'plugin' ? [p.manifest.id] : []))))
+  }
+  const api = createCoreApi({
     torrents,
-    httpSource,
+    httpSource: {
+      load: async playable => httpSource.load(playable),
+      songInfo: (infoHash, key) => httpSource.songInfo(infoHash, key)
+    },
     registry,
     settings,
-    library,
     ratings,
     playlists,
     history,
     artistInfo,
     similarSongs,
+    rebuildProviders,
+    touchAlbum: infoHash => library.touch(infoHash),
+    // LRCLIB asks apps to say who they are.
+    userAgent: `Chomusuke/${app.getVersion()} (https://github.com/notKvS/chomusuke)`
+  })
+  const deps: IpcDeps = {
+    assertTrustedSender: trustedSenderGuard(() => mainWindow),
+    mainWindow: () => mainWindow,
+    api,
+    torrents,
+    settings,
+    library,
+    ratings,
+    playlists,
     presence,
     pluginRuntime,
-    disposeUnusedHosts,
+    rebuildProviders,
     updater
   }
-  // Providers first: it builds the search sources the other handlers use.
   const areas = [
     providers,
     sources,

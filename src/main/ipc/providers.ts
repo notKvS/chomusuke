@@ -1,12 +1,11 @@
+import { settingsResult } from '../../core/api/providers.ts'
 import { FetchError, fetchJson, fetchText } from '../../core/http.ts'
 import { forKind, PluginError, type PluginManifest, parseRepository } from '../../core/plugin-host/manifest.ts'
 import { testPlugin } from '../../core/plugin-host/provider.ts'
-import { type ProviderSettingsStore, SettingsError, validateRepositoryUrl } from '../../core/providers/settings.ts'
-import { TorznabError, testTorznab } from '../../core/providers/torznab.ts'
-import type { PluginKind, ProvidersResponse, TestResponse } from '../../shared/types.ts'
+import { SettingsError, validateRepositoryUrl } from '../../core/providers/settings.ts'
+import type { PluginKind, TestResponse } from '../../shared/types.ts'
 import { logger } from '../log.ts'
 import { isBotCheckMessage } from '../plugin-host/challenge.ts'
-import { buildProviders } from '../providers/index.ts'
 import type { IpcDeps } from './deps.ts'
 import { handle } from './guard.ts'
 
@@ -60,68 +59,32 @@ async function downloadRepository(
   }
 }
 
-/** Runs a settings change and answers with the updated list of sources, or a message to show. */
-async function settingsResult(work: () => Promise<unknown>, store: ProviderSettingsStore): Promise<ProvidersResponse> {
-  try {
-    await work()
-    return { ok: true, providers: store.list() }
-  } catch (err) {
-    if (err instanceof SettingsError) return { ok: false, error: err.message }
-    log.error('saving failed:', err)
-    return { ok: false, error: 'Couldn’t save your sources.' }
-  }
-}
-
 /** Managing sources: Torznab indexers, plugins installed from a repository, and testing either. */
 export function register(deps: IpcDeps): void {
-  const { assertTrustedSender, registry, settings, pluginRuntime, disposeUnusedHosts, mainWindow } = deps
-  const rebuildProviders = () => {
-    const enabled = settings.enabled()
-    registry.setProviders(
-      buildProviders(enabled, {
-        pluginRuntime,
-        findRelease: (wanted, signal) => registry.findRelease(wanted, signal)
-      })
-    )
-    disposeUnusedHosts(new Set(enabled.flatMap(p => (p.type === 'plugin' ? [p.manifest.id] : []))))
-  }
-  rebuildProviders()
-
-  handle('providers:list', (event): ProvidersResponse => {
+  const { assertTrustedSender, api, settings, pluginRuntime, rebuildProviders, mainWindow } = deps
+  handle('providers:list', event => {
     assertTrustedSender(event)
-    return { ok: true, providers: settings.list() }
+    return api.listProviders()
   })
 
-  handle('providers:save-torznab', (event, form: unknown) => {
+  handle('providers:save-torznab', (event, form) => {
     assertTrustedSender(event)
-    return settingsResult(async () => {
-      await settings.saveTorznab(form)
-      rebuildProviders()
-    }, settings)
+    return api.saveTorznab(form)
   })
 
-  handle('providers:set-enabled', (event, id: unknown, enabled: unknown) => {
+  handle('providers:set-enabled', (event, id, enabled) => {
     assertTrustedSender(event)
-    return settingsResult(async () => {
-      await settings.setEnabled(id, enabled)
-      rebuildProviders()
-    }, settings)
+    return api.setProviderEnabled(id, enabled)
   })
 
-  handle('providers:reorder', (event, ids: unknown) => {
+  handle('providers:reorder', (event, ids) => {
     assertTrustedSender(event)
-    return settingsResult(async () => {
-      await settings.reorder(ids)
-      rebuildProviders()
-    }, settings)
+    return api.reorderProviders(ids)
   })
 
-  handle('providers:remove', (event, id: unknown) => {
+  handle('providers:remove', (event, id) => {
     assertTrustedSender(event)
-    return settingsResult(async () => {
-      await settings.remove(id)
-      rebuildProviders()
-    }, settings)
+    return api.removeProvider(id)
   })
 
   handle('plugins:import', (event, repositoryUrl: unknown, kind: unknown) => {
@@ -176,15 +139,8 @@ export function register(deps: IpcDeps): void {
     }
   })
 
-  handle('providers:test-torznab', async (event, form: unknown): Promise<TestResponse> => {
+  handle('providers:test-torznab', (event, form) => {
     assertTrustedSender(event)
-    try {
-      const config = settings.resolveTorznab(form)
-      return { ok: true, message: await testTorznab({ ...config, id: config.id ?? 'torznab-test' }) }
-    } catch (err) {
-      if (err instanceof SettingsError || err instanceof TorznabError) return { ok: false, error: err.message }
-      log.error('Torznab test failed:', err)
-      return { ok: false, error: 'Couldn’t reach that indexer.' }
-    }
+    return api.testTorznab(form)
   })
 }
