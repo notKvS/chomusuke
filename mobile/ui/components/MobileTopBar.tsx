@@ -48,6 +48,8 @@ export function MobileTopBar({ title, query, onSubmit, onBack, onSettings }: Pro
             placeholder="Search or paste a magnet"
             spellCheck={false}
             autoComplete="off"
+            autoCapitalize="off"
+            autoCorrect="off"
             enterKeyHint="search"
             maxLength={8192}
             aria-label="Search or paste a torrent link"
