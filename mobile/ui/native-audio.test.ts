@@ -63,6 +63,16 @@ test('setting src queues the track', () => {
   ])
 })
 
+test('states before the first track are ignored', () => {
+  const { audio, events, state } = setup()
+  state({ ...playing, position: 42, duration: 180 })
+  state({ error: 'Source error' })
+  assert.deepEqual(events, [])
+  assert.equal(audio.paused, true)
+  assert.equal(audio.currentTime, 0)
+  assert.equal(audio.error, null)
+})
+
 test('setting the same src again restarts it', () => {
   const { audio, calls, state, count } = setup()
   audio.src = URL_A

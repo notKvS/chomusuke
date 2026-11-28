@@ -184,7 +184,8 @@ export class NativeAudio extends EventTarget {
   }
 
   #onState(state: NativeState): void {
-    if (this.#error) return
+    // Until the page sets a track, the native player's state belongs to no track of ours.
+    if (!this.#src || this.#error) return
     const wasPlaying = this.#playing
     const wasBuffering = this.#buffering
     this.#playing = state.playing
