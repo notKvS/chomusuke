@@ -104,7 +104,9 @@ class PlayerPlugin(private val activity: Activity) : Plugin(activity) {
     val duration = player.duration
     return JSObject()
       .put("playing", player.isPlaying)
+      .put("playWhenReady", player.playWhenReady)
       .put("buffering", player.playbackState == Player.STATE_BUFFERING)
+      .put("ended", player.playbackState == Player.STATE_ENDED)
       .put("position", player.currentPosition / 1000.0)
       .put("duration", if (duration == C.TIME_UNSET) 0.0 else duration / 1000.0)
       .put("buffered", player.bufferedPosition / 1000.0)

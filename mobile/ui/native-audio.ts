@@ -1,7 +1,10 @@
 /** The `state` event of the Android player plugin (PlayerPlugin.kt); times in seconds. */
 export interface NativeState {
   playing: boolean
+  /** Whether playback is requested; stays true through a stall and at the end, false once paused. */
+  playWhenReady: boolean
   buffering: boolean
+  ended: boolean
   position: number
   duration: number
   buffered: number
@@ -18,8 +21,6 @@ export interface NativePlayer {
 }
 
 const TICK_MS = 250
-/** Media3 can stop a hair short of the duration it reported. */
-const END_SLACK_S = 0.5
 
 // Structural stand-ins for the DOM's TimeRanges and MediaError: this module is also checked by the DOM-less node
 // project (through its test), so the `AudioOutput` check lives in native-audio-tauri.ts.
@@ -83,6 +84,7 @@ export class NativeAudio extends EventTarget {
   #error: PlayerError | null = null
   /** Set by a playing state, so a stale end state left over from the previous track can't end the new one. */
   #canEnd = false
+  /** The native player sits at the end of the track. */
   #ended = false
   #ticker: ReturnType<typeof setInterval> | undefined
   #volume = 1
@@ -189,6 +191,8 @@ export class NativeAudio extends EventTarget {
     this.#buffering = state.buffering
     this.#position = state.position
     this.#positionAt = Date.now()
+    const wasEnded = this.#ended
+    this.#ended = state.ended
 
     if (state.error) {
       this.#stopTicking()
@@ -207,29 +211,25 @@ export class NativeAudio extends EventTarget {
       this.#bufferedEnd = state.buffered
       this.#emit('progress')
     }
+    // Like an <audio> element, `paused` follows the request, not the sound: a stall stays unpaused (it fires
+    // `waiting`), a pause from the system or the lock screen pauses, and the end pauses.
+    const paused = !state.playWhenReady || state.ended
+    if (paused !== this.#paused) {
+      this.#paused = paused
+      this.#emit(paused ? 'pause' : 'play')
+    }
     if (state.buffering && !wasBuffering) this.#emit('waiting')
     if (!state.buffering && wasBuffering) this.#emit('canplay')
     if (state.playing && !wasPlaying) {
-      this.#paused = false
       this.#canEnd = true
       this.#emit('playing')
       this.#startTicking()
     }
-    if (!state.playing && wasPlaying) {
-      this.#stopTicking()
-      // A stall keeps the element playing (it fires `waiting`); anything else is a pause, the system's included.
-      if (!state.buffering) {
-        this.#paused = true
-        this.#emit('pause')
-      }
-    }
+    if (!state.playing && wasPlaying) this.#stopTicking()
     this.#emit('timeupdate')
 
-    const atEnd = Number.isFinite(duration) && state.position >= duration - END_SLACK_S
-    if (this.#canEnd && !state.playing && !state.buffering && atEnd) {
+    if (state.ended && !wasEnded && this.#canEnd) {
       this.#canEnd = false
-      this.#ended = true
-      this.#paused = true
       this.#emit('ended')
     }
   }
