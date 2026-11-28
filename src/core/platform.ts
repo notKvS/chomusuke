@@ -23,6 +23,8 @@ export interface FileStore {
 export interface Platform {
   files: FileStore
   logger(scope: string): Logger
+  /** Where HTTP goes; defaults to the global fetch. The phone supplies Tauri's so requests aren't bound by browser CORS. */
+  fetch?: typeof fetch
 }
 
 let installed: Platform | undefined
@@ -38,4 +40,8 @@ export function installedPlatform(): Platform | undefined {
 export function files(): FileStore {
   if (!installed) throw new Error('No file store installed: call installPlatform() at startup')
   return installed.files
+}
+
+export function platformFetch(): typeof fetch {
+  return installed?.fetch ?? globalThis.fetch
 }

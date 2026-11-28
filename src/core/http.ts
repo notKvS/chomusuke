@@ -1,3 +1,5 @@
+import { platformFetch } from './platform.ts'
+
 export type FetchErrorKind =
   | 'network'
   | 'status'
@@ -57,7 +59,7 @@ export async function fetchBodyOrMagnet(url: string | URL, options: CappedFetchO
 
     let res: Response
     try {
-      res = await fetch(current, {
+      res = await platformFetch()(current, {
         redirect: 'manual',
         signal: abort,
         headers: { ...(accept ? { Accept: accept } : {}), ...headers }
