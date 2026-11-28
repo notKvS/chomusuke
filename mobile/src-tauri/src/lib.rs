@@ -39,11 +39,24 @@ fn native_player() -> tauri::plugin::TauriPlugin<tauri::Wry> {
         .build()
 }
 
+/// Registers SecretsPlugin.kt, which hands the page its Keystore-wrapped data key.
+#[cfg(target_os = "android")]
+fn native_secrets() -> tauri::plugin::TauriPlugin<tauri::Wry> {
+    tauri::plugin::Builder::new("secrets")
+        .setup(|_, api| {
+            api.register_android_plugin("com.chomusuke.app", "SecretsPlugin")?;
+            Ok(())
+        })
+        .build()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let builder = tauri::Builder::default();
+    let builder = tauri::Builder::default()
+        .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_http::init());
     #[cfg(target_os = "android")]
-    let builder = builder.plugin(native_player());
+    let builder = builder.plugin(native_player()).plugin(native_secrets());
     builder
         .setup(|app| {
             let dir = app.path().app_cache_dir()?.join("torrents");

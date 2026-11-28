@@ -11,6 +11,9 @@ fn main() {
             "remove_listener",
         ])
         .default_permission(tauri_build::DefaultPermissionRule::AllowAllCommands);
+    let secrets = tauri_build::InlinedPlugin::new()
+        .commands(&["data_key"])
+        .default_permission(tauri_build::DefaultPermissionRule::AllowAllCommands);
     // Declaring a plugin makes Tauri check app commands against the ACL too, so they need permissions as well.
     let app = tauri_build::AppManifest::new().commands(&[
         "torrent_add",
@@ -22,6 +25,7 @@ fn main() {
     tauri_build::try_build(
         tauri_build::Attributes::new()
             .plugin("player", player)
+            .plugin("secrets", secrets)
             .app_manifest(app),
     )
     .expect("failed to run tauri-build");
