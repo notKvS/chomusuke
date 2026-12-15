@@ -1,23 +1,39 @@
+mod engine;
+#[cfg(feature = "fixture")]
+mod fixture;
 mod range;
-mod selftest;
 mod stream;
 
-use tauri::Manager;
-use tokio::sync::watch;
-
-/// The test track's URL once the self-test has seeded and re-added it, or why it failed.
-struct TestTrack(watch::Receiver<Option<Result<String, String>>>);
+use engine::{AddError, AddSource, Engine, TorrentMeta, TorrentStats};
+use tauri::{Manager, State};
 
 #[tauri::command]
-async fn test_track(track: tauri::State<'_, TestTrack>) -> Result<String, String> {
-    let mut ready = track.0.clone();
-    let outcome = ready
-        .wait_for(Option::is_some)
-        .await
-        .map_err(|e| e.to_string())?;
-    outcome
-        .clone()
-        .unwrap_or_else(|| Err("the self-test never finished".into()))
+async fn torrent_add(
+    source: AddSource,
+    engine: State<'_, Engine>,
+) -> Result<TorrentMeta, AddError> {
+    engine.add(source).await
+}
+
+#[tauri::command]
+async fn torrent_remove(info_hash: String, engine: State<'_, Engine>) -> Result<(), String> {
+    engine.remove(&info_hash).await
+}
+
+#[tauri::command]
+fn torrent_stats(engine: State<'_, Engine>) -> Vec<TorrentStats> {
+    engine.stats()
+}
+
+#[tauri::command]
+fn media_base(engine: State<'_, Engine>) -> String {
+    engine.media_base().to_owned()
+}
+
+#[cfg(feature = "fixture")]
+#[tauri::command]
+fn fixture_magnet(engine: State<'_, Engine>) -> String {
+    engine.fixture_magnet().to_owned()
 }
 
 /// Registers PlayerPlugin.kt. The page calls its commands directly; Tauri forwards them to Kotlin.
@@ -31,33 +47,39 @@ fn native_player() -> tauri::plugin::TauriPlugin<tauri::Wry> {
         .build()
 }
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
-pub fn run() {
-    let builder = tauri::Builder::default();
-    #[cfg(target_os = "android")]
-    let builder = builder.plugin(native_player());
-    builder
-        .setup(|app| {
-            let dir = app.path().app_cache_dir()?.join("selftest");
-            let (done, ready) = watch::channel(None);
-            app.manage(TestTrack(ready));
-            let handle = app.handle().clone();
-            tauri::async_runtime::spawn(async move {
-                // A fresh start each launch, so the download really comes from the seeding session.
-                let _ = std::fs::remove_dir_all(&dir);
-                let outcome = async {
-                    let test = selftest::start(&dir).await?;
-                    let base = stream::start(test.torrent.clone()).await?;
-                    handle.manage(test);
-                    anyhow::Ok(format!("{base}/0"))
-                }
-                .await
-                .map_err(|e| format!("{e:#}"));
-                let _ = done.send(Some(outcome));
-            });
+/// Registers SecretsPlugin.kt, which hands the page its Keystore-wrapped data key.
+#[cfg(target_os = "android")]
+fn native_secrets() -> tauri::plugin::TauriPlugin<tauri::Wry> {
+    tauri::plugin::Builder::new("secrets")
+        .setup(|_, api| {
+            api.register_android_plugin("com.chomusuke.app", "SecretsPlugin")?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![test_track])
+        .build()
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let builder = tauri::Builder::default()
+        .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_http::init());
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(native_player()).plugin(native_secrets());
+    builder
+        .setup(|app| {
+            let dir = app.path().app_cache_dir()?.join("torrents");
+            let engine = tauri::async_runtime::block_on(Engine::start(&dir))?;
+            app.manage(engine);
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            torrent_add,
+            torrent_remove,
+            torrent_stats,
+            media_base,
+            #[cfg(feature = "fixture")]
+            fixture_magnet,
+        ])
         .run(tauri::generate_context!())
         .expect("error while running Chomusuke");
 }

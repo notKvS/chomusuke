@@ -1,11 +1,12 @@
 import parseTorrent from 'parse-torrent'
+import { toResult } from '../../core/api/sources.ts'
 import { SourceError } from '../../core/source.ts'
 import type { Album, LibraryResponse, LibraryView } from '../../shared/types.ts'
 import type { TorrentEngine } from '../engine.ts'
 import { logger } from '../log.ts'
 import { isInfoHash, type LibraryEntry, LibraryError, type SeedLibrary } from '../seeding.ts'
 import type { IpcDeps } from './deps.ts'
-import { handle, toResult } from './guard.ts'
+import { handle } from './guard.ts'
 
 const log = logger('library')
 
@@ -121,10 +122,13 @@ export function register(deps: IpcDeps): void {
 
   handle('library:open', (event, infoHash: unknown) => {
     assertTrustedSender(event)
-    return toResult(library, async () => {
-      if (!isInfoHash(infoHash)) throw new SourceError('That album isn’t in your library.')
-      return loadFromLibrary(library, torrents, infoHash)
-    })
+    return toResult(
+      hash => library.touch(hash),
+      async () => {
+        if (!isInfoHash(infoHash)) throw new SourceError('That album isn’t in your library.')
+        return loadFromLibrary(library, torrents, infoHash)
+      }
+    )
   })
 
   handle('sharing:set', (event, raw: unknown) => {

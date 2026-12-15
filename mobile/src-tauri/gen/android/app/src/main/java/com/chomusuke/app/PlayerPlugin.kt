@@ -44,29 +44,43 @@ class SeekArgs {
  */
 @TauriPlugin
 class PlayerPlugin(private val activity: Activity) : Plugin(activity) {
-  private lateinit var controller: ListenableFuture<MediaController>
+  // Tauri keeps one plugin for the whole process but calls onDestroy with every activity, including the one a
+  // configuration change recreates. So the controller goes with the activity and the next command connects a new one.
+  private var controller: ListenableFuture<MediaController>? = null
+  private val listener = object : Player.Listener {
+    override fun onEvents(player: Player, events: Player.Events) {
+      trigger("state", state(player))
+    }
+  }
 
   override fun load(webView: WebView) {
-    val token = SessionToken(activity, ComponentName(activity, PlaybackService::class.java))
-    controller = MediaController.Builder(activity, token).buildAsync()
-    controller.addListener({
-      controller.get().addListener(object : Player.Listener {
-        override fun onEvents(player: Player, events: Player.Events) {
-          trigger("state", state(player))
-        }
-      })
-    }, ContextCompat.getMainExecutor(activity))
+    connect()
   }
 
   override fun onDestroy() {
-    MediaController.releaseFuture(controller)
+    controller?.let { MediaController.releaseFuture(it) }
+    controller = null
+  }
+
+  /** Built on the application context: the activity this plugin was made with may be destroyed by now. */
+  private fun connect(): ListenableFuture<MediaController> = controller ?: run {
+    val context = activity.applicationContext
+    val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
+    MediaController.Builder(context, token).buildAsync().also { future ->
+      controller = future
+      future.addListener({
+        // Released before it connected: there is nothing to listen to.
+        if (!future.isCancelled) future.get().addListener(listener)
+      }, ContextCompat.getMainExecutor(context))
+    }
   }
 
   /** Runs on the main thread once the service is connected, as Media3 requires. */
   private fun withPlayer(invoke: Invoke, action: (MediaController) -> Unit) {
-    controller.addListener({
+    val future = connect()
+    future.addListener({
       try {
-        action(controller.get())
+        action(future.get())
         invoke.resolve()
       } catch (e: Exception) {
         invoke.reject(e.message ?: e.toString())
@@ -104,9 +118,12 @@ class PlayerPlugin(private val activity: Activity) : Plugin(activity) {
     val duration = player.duration
     return JSObject()
       .put("playing", player.isPlaying)
+      .put("playWhenReady", player.playWhenReady)
       .put("buffering", player.playbackState == Player.STATE_BUFFERING)
+      .put("ended", player.playbackState == Player.STATE_ENDED)
       .put("position", player.currentPosition / 1000.0)
       .put("duration", if (duration == C.TIME_UNSET) 0.0 else duration / 1000.0)
+      .put("buffered", player.bufferedPosition / 1000.0)
       .put("index", player.currentMediaItemIndex)
       .put("title", player.mediaMetadata.title?.toString())
       .put("error", player.playerError?.message)

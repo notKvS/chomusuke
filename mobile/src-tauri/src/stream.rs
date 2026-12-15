@@ -11,32 +11,35 @@ use axum::{
     response::{IntoResponse, Response},
     routing::get,
 };
-use librqbit::ManagedTorrent;
+use librqbit::Session;
 use tokio::io::{AsyncReadExt, AsyncSeekExt};
 use tokio_util::io::ReaderStream;
 
-use crate::range::{Requested, parse_range};
+use crate::{
+    engine::{find, media_type},
+    range::{Requested, parse_range},
+};
 
 struct Server {
-    torrent: Arc<ManagedTorrent>,
+    session: Arc<Session>,
     token: String,
     host: String,
 }
 
-/// Starts serving `torrent`'s files and returns the base URL, `http://127.0.0.1:<port>/media/<token>`: append
-/// `/<file index>`.
-pub async fn start(torrent: Arc<ManagedTorrent>) -> anyhow::Result<String> {
+/// Starts serving the media files of `session`'s torrents and returns the base URL,
+/// `http://127.0.0.1:<port>/media/<token>`: append `/<info hash>/<file index>`.
+pub async fn start(session: Arc<Session>) -> anyhow::Result<String> {
     let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await?;
     let host = listener.local_addr()?.to_string();
     let token = new_token()?;
     let base = format!("http://{host}/media/{token}");
     let server = Arc::new(Server {
-        torrent,
+        session,
         token,
         host,
     });
     let app = Router::new()
-        .route("/media/{token}/{index}", get(serve))
+        .route("/media/{token}/{info_hash}/{index}", get(serve))
         .with_state(server);
     tokio::spawn(async move { axum::serve(listener, app).await });
     Ok(base)
@@ -58,29 +61,12 @@ fn same(a: &str, b: &str) -> bool {
             == 0
 }
 
-fn mime_for(name: &str) -> &'static str {
-    match name
-        .rsplit('.')
-        .next()
-        .map(str::to_ascii_lowercase)
-        .as_deref()
-    {
-        Some("wav") => "audio/wav",
-        Some("flac") => "audio/flac",
-        Some("mp3") => "audio/mpeg",
-        Some("m4a") | Some("mp4") => "audio/mp4",
-        Some("ogg") | Some("oga") => "audio/ogg",
-        Some("opus") => "audio/opus",
-        _ => "application/octet-stream",
-    }
-}
-
 async fn serve(
     State(server): State<Arc<Server>>,
-    Path((token, index)): Path<(String, usize)>,
+    Path((token, info_hash, index)): Path<(String, String, usize)>,
     headers: HeaderMap,
 ) -> Response {
-    let mut res = respond(&server, &token, index, &headers).await;
+    let mut res = respond(&server, &token, &info_hash, index, &headers).await;
     let h = res.headers_mut();
     h.insert(
         header::X_CONTENT_TYPE_OPTIONS,
@@ -94,21 +80,31 @@ async fn serve(
     res
 }
 
-async fn respond(server: &Server, token: &str, index: usize, headers: &HeaderMap) -> Response {
+async fn respond(
+    server: &Server,
+    token: &str,
+    info_hash: &str,
+    index: usize,
+    headers: &HeaderMap,
+) -> Response {
     if headers.get(header::HOST).and_then(|v| v.to_str().ok()) != Some(server.host.as_str()) {
         return StatusCode::FORBIDDEN.into_response();
     }
     if !same(token, &server.token) {
         return StatusCode::NOT_FOUND.into_response();
     }
-    let Ok(Some(name)) = server.torrent.with_metadata(|meta| {
+    let Some(torrent) = find(&server.session, info_hash) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    // Only media files are ever played or shown, so only they are served.
+    let Ok(Some(mime)) = torrent.with_metadata(|meta| {
         meta.file_infos
             .get(index)
-            .map(|f| f.relative_filename.to_string_lossy().into_owned())
+            .and_then(|f| media_type(&f.relative_filename.to_string_lossy()))
     }) else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let Ok(mut file) = server.torrent.clone().stream(index).await else {
+    let Ok(mut file) = torrent.stream(index).await else {
         return StatusCode::BAD_GATEWAY.into_response();
     };
 
@@ -136,7 +132,7 @@ async fn respond(server: &Server, token: &str, index: usize, headers: &HeaderMap
         } else {
             StatusCode::OK
         })
-        .header(header::CONTENT_TYPE, mime_for(&name))
+        .header(header::CONTENT_TYPE, mime)
         .header(header::CONTENT_LENGTH, length)
         .header(header::ACCEPT_RANGES, "bytes");
     if partial {
@@ -156,12 +152,5 @@ mod tests {
         assert!(same("abc", "abc"));
         assert!(!same("abc", "abd"));
         assert!(!same("abc", "abcd"));
-    }
-
-    #[test]
-    fn audio_types_come_from_the_extension() {
-        assert_eq!(mime_for("Album/01 Song.FLAC"), "audio/flac");
-        assert_eq!(mime_for("tone.wav"), "audio/wav");
-        assert_eq!(mime_for("cover.jpg"), "application/octet-stream");
     }
 }

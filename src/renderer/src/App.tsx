@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import type { SearchSong, Track } from '../../shared/types'
+import { useCallback, useEffect, useState } from 'react'
 import { ArtistSearchContext } from './components/ArtistLink'
 import { Icon } from './components/Icon'
 import { LyricsPanel } from './components/LyricsPanel'
@@ -9,21 +8,11 @@ import { PlayerBar } from './components/PlayerBar'
 import { Sidebar } from './components/Sidebar'
 import { TopBar } from './components/TopBar'
 import { UpdatePrompt } from './components/UpdatePrompt'
-import { type SettingsSection, sidebarKey } from './navigation'
+import { sidebarKey } from './navigation'
 import { PageContent } from './PageContent'
 import { queueEdges } from './queue'
-import { looksLikeSource } from './source'
 import { useAppearance } from './theme/useAppearance'
-import { useAlbumLoader, useLoadedAlbums } from './useAlbumLoader'
-import { useNavigation } from './useNavigation'
-import { useNowPlaying } from './useNowPlaying'
-import { usePlayer } from './usePlayer'
-import { usePlayHistory } from './usePlayHistory'
-import { usePlaylists } from './usePlaylists'
-import { useQueue } from './useQueue'
-import { useRadio } from './useRadio'
-import { useRatings } from './useRatings'
-import { useSearches } from './useSearches'
+import { useShell } from './useShell'
 import { useSidebarCollapsed } from './useSidebarCollapsed'
 import { useToast } from './useToast'
 
@@ -35,38 +24,10 @@ export function App() {
   const looks = useAppearance()
   // Decided once at launch: turning the setting on later shouldn't replay the splash.
   const [showSplash] = useState(looks.appearance.splash)
-  const ratings = useRatings()
-  const { ratingOf } = ratings
-  // Disliked songs are skipped when an album plays on (the track id starts with its torrent's info hash).
-  const isDisliked = useCallback((track: Track) => ratingOf(track.id.slice(0, 40), track).rating === -1, [ratingOf])
-  const playlists = usePlaylists()
-  // The player asks this to go past the end (or start) of the current album; filled in once the queue exists.
-  const edgeRef = useRef<(direction: 1 | -1) => boolean>(() => false)
-  const onEdge = useCallback((direction: 1 | -1) => edgeRef.current(direction), [])
-  const player = usePlayer(setToast, isDisliked, onEdge)
-  const { playAt, toggle } = player
-  useNowPlaying(player)
-  usePlayHistory(player)
-
-  const nav = useNavigation()
+  const shell = useShell(setToast)
+  const { ratings, playlists, player, nav, loaded, queue, loader, searches, runSearch, goHome, goSettings } = shell
+  const { toggle } = player
   const { view, goTo } = nav
-  const loaded = useLoadedAlbums()
-  const queue = useQueue({ playAt, addAlbum: loaded.addAlbum, setToast })
-  // What the player has now, for the radio to notice something else started while it was finding a song.
-  const playingRef = useRef({ album: player.state.album, index: player.state.index })
-  playingRef.current = { album: player.state.album, index: player.state.index }
-  const playing = useCallback(() => playingRef.current, [])
-  const radio = useRadio({ playAt, addAlbum: loaded.addAlbum, setToast, playing })
-  // Past the end of a queue, or of an album played on its own, similar songs play on.
-  edgeRef.current = direction => {
-    if (queue.step(direction)) return true
-    const { track, state } = player
-    if (direction !== 1 || !track) return false
-    return radio.start({ title: track.title, artist: track.artist ?? state.album?.artist })
-  }
-  const loader = useAlbumLoader({ loaded, nav, play: queue.playAlbumAt, setToast })
-  const { loadSource, openSearchAlbum, hashFor } = loader
-  const { searches, runSearch } = useSearches({ page: nav.page, nav })
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -79,33 +40,6 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [toggle])
 
-  const submitTopBar = useCallback(
-    (input: string) => (looksLikeSource(input) ? loadSource(input) : void runSearch(input)),
-    [loadSource, runSearch]
-  )
-  const searchArtist = useCallback((artist: string) => void runSearch(artist.trim().slice(0, 200)), [runSearch])
-
-  const playSong = useCallback(
-    (song: SearchSong) => {
-      const hash = hashFor(song.album.id)
-      if (hash && player.state.album?.infoHash === hash && player.track?.key === song.key) return toggle()
-      openSearchAlbum(song.album, { key: song.key })
-    },
-    [hashFor, openSearchAlbum, player.state.album, player.track, toggle]
-  )
-
-  const isSongPlaying = (song: SearchSong): boolean =>
-    player.track?.key === song.key &&
-    player.state.album?.infoHash !== undefined &&
-    hashFor(song.album.id) === player.state.album.infoHash
-
-  const goHome = useCallback(() => goTo({ kind: 'home' }), [goTo])
-  const goSettings = useCallback(
-    (section: SettingsSection = 'appearance') => goTo({ kind: 'settings', section }),
-    [goTo]
-  )
-  const goPlugins = useCallback(() => goSettings('plugins'), [goSettings])
-  const goCharts = useCallback(() => goSettings('charts'), [goSettings])
   const goPlaylist = useCallback((id: string) => goTo({ kind: 'playlist', id }), [goTo])
   const createPlaylist = useCallback(
     async (name: string) => {
@@ -119,7 +53,7 @@ export function App() {
   const playingHash = player.state.album?.infoHash ?? null
 
   return (
-    <ArtistSearchContext.Provider value={searchArtist}>
+    <ArtistSearchContext.Provider value={shell.searchArtist}>
       <div
         className={`app ${player.track ? 'has-player' : ''} ${sidebarCollapsed ? 'is-sidebar-collapsed' : ''} ${lyricsOpen && player.track ? 'has-lyrics' : ''}`}
       >
@@ -127,7 +61,7 @@ export function App() {
           <Particles kind={looks.appearance.particles} count={looks.appearance.particleCount} />
         )}
         <TopBar
-          onSubmit={submitTopBar}
+          onSubmit={shell.submitSearch}
           onHome={goHome}
           playing={player.state.isPlaying}
           canGoBack={nav.canGoBack}
@@ -164,16 +98,16 @@ export function App() {
             playlists={playlists}
             looks={looks}
             onOpenAlbum={loader.openAlbum}
-            onOpenSearchAlbum={openSearchAlbum}
+            onOpenSearchAlbum={loader.openSearchAlbum}
             onOpenLibraryAlbum={loader.openLibraryAlbum}
-            onPlaySong={playSong}
-            isSongPlaying={isSongPlaying}
+            onPlaySong={shell.playSong}
+            isSongPlaying={shell.isSongPlaying}
             onRetrySearch={query => void runSearch(query, false)}
             onPlayAlbumAt={queue.playAlbumAt}
             onStartQueue={queue.startQueue}
             onSettings={goSettings}
-            onManagePlugins={goPlugins}
-            onManageCharts={goCharts}
+            onManagePlugins={shell.goPlugins}
+            onManageCharts={shell.goCharts}
             onHome={goHome}
           />
         </main>

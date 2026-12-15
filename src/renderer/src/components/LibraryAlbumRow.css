@@ -74,4 +74,22 @@
     color: var(--text-3);
     text-align: right;
   }
+
+  /* Phone: the progress bar takes its own line under the album. */
+  @media (max-width: 37.5rem) {
+    .library-item {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      gap: 0.25rem 0.5rem;
+    }
+
+    .library-item__progress {
+      grid-row: 2;
+      grid-column: 1 / -1;
+    }
+
+    .library-item__uploaded {
+      grid-column: 2;
+      font-size: 0.8125rem;
+    }
+  }
 }

@@ -6,6 +6,8 @@ import { sanitizeThirdPartyMagnet } from './net.ts'
 
 const INFO_HASH = /^[a-f0-9]{40}$/
 
+export const isInfoHash = (value: unknown): value is string => typeof value === 'string' && INFO_HASH.test(value)
+
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 

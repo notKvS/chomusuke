@@ -1,69 +1,23 @@
 import { readFile, stat } from 'node:fs/promises'
 import { dialog } from 'electron'
-import { annotationsForTorrentUrl } from '../../core/providers/archive.ts'
-import type { Playable } from '../../core/providers/types.ts'
-import { sanitizeSongRef } from '../../core/song-ref.ts'
-import { type ResolvedSong, SongResolver } from '../../core/song-resolver.ts'
-import { parseSource, SourceError } from '../../core/source.ts'
-import { fetchTorrentFile } from '../../core/torrent-fetch.ts'
-import type { Album, LoadResult } from '../../shared/types.ts'
-import { archiveJsonFetcher } from '../providers/index.ts'
+import { toResult } from '../../core/api/sources.ts'
+import { SourceError } from '../../core/source.ts'
 import type { IpcDeps } from './deps.ts'
-import { handle, sanitizeHints, toResult } from './guard.ts'
+import { handle } from './guard.ts'
 
 const MAX_TORRENT_FILE_BYTES = 10 * 1024 * 1024
 
-/**
- * Opens what a provider found: its torrent (then adding its song details, titles and durations, if it has any), or
- * its http tracks.
- */
-export async function playableToAlbum(
-  sources: Pick<IpcDeps, 'torrents' | 'httpSource'>,
-  playable: Playable
-): Promise<Album> {
-  if (playable.kind === 'http') return sources.httpSource.load(playable)
-  const { torrents } = sources
-  const album = await torrents.load(playable.torrent, playable.hints)
-  const info = await playable.annotations
-  return (info && torrents.annotate(album.infoHash, info)) || album
-}
-
 /** Opening a magnet or torrent link, or a .torrent file picked from disk. */
 export function register(deps: IpcDeps): void {
-  const { assertTrustedSender, torrents, library } = deps
-  handle('source:load', (event, rawSource: unknown, rawHints: unknown) => {
+  const { assertTrustedSender, api, torrents, library } = deps
+  handle('source:load', (event, source, hints) => {
     assertTrustedSender(event)
-    return toResult(library, async () => {
-      const source = parseSource(rawSource)
-      const hints = sanitizeHints(rawHints)
-      if (source.kind === 'magnet') return torrents.load(source.uri, hints)
-      // Internet Archive items carry real song titles and durations in their tags; fetch them in parallel.
-      const annotations = annotationsForTorrentUrl(source.url, archiveJsonFetcher)
-      return playableToAlbum(deps, {
-        kind: 'torrent',
-        torrent: await fetchTorrentFile(source.url),
-        hints,
-        annotations
-      })
-    })
+    return api.loadSource(source, hints)
   })
 
-  // A saved song (a like, a playlist entry): from where it was saved, or else from whatever plugin can play it.
-  const songs = new SongResolver(deps.registry, {
-    magnet: (magnet, hints) => torrents.load(magnet, hints),
-    playable: playable => playableToAlbum(deps, playable)
-  })
-  handle('source:open-song', async (event, rawSong: unknown): Promise<LoadResult> => {
+  handle('source:open-song', (event, song) => {
     assertTrustedSender(event)
-    const song = sanitizeSongRef(rawSong)
-    if (!song) return { ok: false, error: 'That song can’t be opened.' }
-    let resolved: ResolvedSong | undefined
-    const result = await toResult(library, async () => {
-      resolved = await songs.resolve(song)
-      return resolved.album
-    })
-    if (!result.ok || !resolved) return result
-    return { ...result, startKey: resolved.startKey, ...(resolved.notice ? { notice: resolved.notice } : {}) }
+    return api.openSong(song)
   })
 
   handle('source:open-file', async event => {
@@ -77,11 +31,14 @@ export function register(deps: IpcDeps): void {
     })
     const filePath = picked.filePaths[0]
     if (picked.canceled || !filePath) return null
-    return toResult(library, async () => {
-      const info = await stat(filePath)
-      if (!info.isFile() || info.size > MAX_TORRENT_FILE_BYTES)
-        throw new SourceError('That file is not a usable .torrent file.')
-      return torrents.load(await readFile(filePath))
-    })
+    return toResult(
+      infoHash => library.touch(infoHash),
+      async () => {
+        const info = await stat(filePath)
+        if (!info.isFile() || info.size > MAX_TORRENT_FILE_BYTES)
+          throw new SourceError('That file is not a usable .torrent file.')
+        return torrents.load(await readFile(filePath))
+      }
+    )
   })
 }
