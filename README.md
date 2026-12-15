@@ -1,27 +1,28 @@
 # 🐈‍⬛ Chomusuke
 
-Music player for Windows, macOS, Linux and Android that streams straight from torrents and every source you plug in 🎶
+Music player for Windows, macOS, Linux and Android that plays from a myriad of sources, and can also stream straight
+from torrents 🎶
 
-> **Not just another YouTube client, but a player that goes straight to the music itself.** Whole albums, exactly as
-> they were released (lossless FLAC and all), from torrents, the Internet Archive and any source you add. One search
-> covers all of them at once, so when one site changes or goes down, the others keep playing. No account, no ads, no
-> single company that can switch it off. Your listening history never leaves your device, and every listener can
-> share music with the next one.
+> **Not just another YouTube client, but one player for all your music sources at once.** Free-music archives,
+> streaming services, torrent indexers and any plugin you add, all in one search. When one site changes or goes down,
+> the others keep playing. On top of that, it can stream from torrents too: whole albums, exactly as they were
+> released, lossless FLAC and all. No account, no ads, no single company that can switch it off, and your listening
+> history never leaves your device.
 
 ## ✨ Features
 
-- 🧲 **Play from a torrent** — paste a magnet link, info hash or `.torrent` link, or open a `.torrent` file. It shows up as
-  an album with tracks, artist and cover.
-- ▶️ **Instant playback** — music starts within seconds, without waiting for the download. Seek anywhere, queue an
-  album, and use your media keys.
 - 🔍 **Search** — one search across all your music sources. Click an artist's name anywhere to see everything by them.
+- 🔌 **Sources and plugins** — add the music sources you like in Settings. The Internet Archive and several free-music
+  collections are ready to use, popular torrent sites can be switched on, and streaming services and more can be
+  installed as plugins.
+- ▶️ **Instant playback** — music starts within seconds from any source, even a torrent, without waiting for a
+  download. Seek anywhere, queue an album, and use your media keys.
+- 🧲 **Stream from torrents** — paste a magnet link, info hash or `.torrent` link, or open a `.torrent` file. It shows up
+  as an album with tracks, artist and cover.
 - 🏠 **Home** — more from the artists you play most, plus a chart in their genre. Your listening history stays on your
   device and can be cleared in Settings.
 - 🧭 **Explore** — top albums and songs from Spotify, YouTube Music, Apple Music and ListenBrainz, by country or language.
   Pick one and Chomusuke finds it and plays it.
-- 🔌 **Sources and plugins** — add the music sources you like in Settings. The Internet Archive and several free-music
-  collections are ready to use, popular torrent sites can be switched on, and streaming services and more can be
-  installed as plugins.
 - 🎤 **Lyrics** — the words of the song that's playing. Synced lyrics follow along, with the line being sung lit up.
 - 📻 **Keeps the music going** — when an album or playlist ends, Chomusuke plays on with songs by similar artists. Can be
   switched off.
