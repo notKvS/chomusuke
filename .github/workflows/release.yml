@@ -1,6 +1,10 @@
 # Every push to master: check, let semantic-release work out the next version from the commit messages
-# (Conventional Commits, rules in .releaserc.json), build installers for Windows, macOS and Linux with that version,
-# then publish them as the GitHub release vX.Y.Z with generated release notes.
+# (Conventional Commits, rules in .releaserc.json), build installers for Windows, macOS and Linux and a signed Android
+# APK with that version, then publish them as the GitHub release vX.Y.Z with generated release notes.
+#
+# The APK is signed with the keystore in two repository secrets: ANDROID_KEYSTORE_BASE64 (the .jks file, base64) and
+# ANDROID_KEYSTORE_PASSWORD. The key's alias must be "chomusuke". Every release must use the same keystore, or phones
+# can't update to it.
 #
 # Manual release: Actions → Release → Run workflow. Pick "auto" (same as a push), force a patch/minor/major bump,
 # or type an exact version.
@@ -134,9 +138,62 @@ jobs:
             release/*.blockmap
             release/latest*.yml
 
+  android:
+    name: Build (Android)
+    needs: [check, version]
+    if: needs.version.outputs.version != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      # 64-bit ARM only: every phone from the last several years, and a far smaller APK than one for every ABI.
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: mobile/src-tauri
+      - run: npm ci
+      - name: Fetch the signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [[ -z "$KEYSTORE_BASE64" || -z "$KEYSTORE_PASSWORD" ]]; then
+            echo "::error::Set the ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD repository secrets to sign the APK."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+      - name: Build the APK
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: chomusuke
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          # The runner image ships the Android SDK and NDK; Tauri finds the NDK through NDK_HOME.
+          export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          # The version sets the APK's versionName and versionCode, so each release installs over the last one.
+          npx tauri android build --apk --target aarch64 --ci --config "{\"version\":\"$VERSION\"}"
+          mkdir -p release
+          cp mobile/src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk \
+            "release/Chomusuke-$VERSION-android-arm64.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chomusuke-Android
+          if-no-files-found: error
+          path: release/*.apk
+
   release:
     name: Publish GitHub release
-    needs: [build, version]
+    needs: [build, android, version]
     runs-on: ubuntu-latest
     permissions:
       contents: write

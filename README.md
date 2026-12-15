@@ -55,10 +55,10 @@ Get the latest build from **[Releases → Latest](https://github.com/notKvS/chom
 | 🪟 Windows | `Chomusuke-<version>-win-x64.exe` (installer) or `-win-x64.zip` (portable) |
 | 🍎 macOS (Apple silicon) | `Chomusuke-<version>-mac-arm64.dmg` |
 | 🐧 Linux | `Chomusuke-<version>-linux-x86_64.AppImage` or `-linux-amd64.deb` |
-| 📱 Android | Coming soon: the APK isn't in the releases yet |
+| 📱 Android (64-bit) | `Chomusuke-<version>-android-arm64.apk` |
 
-Builds are unsigned: on Windows choose *More info → Run anyway*; on macOS right-click the app → *Open* the first
-time.
+Desktop builds are unsigned: on Windows choose *More info → Run anyway*; on macOS right-click the app → *Open* the
+first time. On Android, open the APK and allow your browser or file manager to install apps when asked.
 
 ## 🏗️ How it works
 
