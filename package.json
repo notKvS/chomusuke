@@ -1,7 +1,8 @@
 {
   "name": "chomusuke",
   "version": "0.1.0",
-  "description": "Desktop music player that streams audio straight from torrents",
+  "description": "Music player that plays from a myriad of sources, and can also stream straight from torrents",
+  "license": "AGPL-3.0-only",
   "author": {
     "name": "notKvS"
   },
