@@ -1,26 +1,40 @@
 # 🐈‍⬛ Chomusuke
 
-Desktop music player that streams audio straight from torrents 🎶
+Music player for Windows, macOS, Linux and Android that plays from a myriad of sources, and can also stream straight
+from torrents 🎶
+
+> **Not just another YouTube client, but one player for all your music sources at once.** Free-music archives,
+> streaming services, torrent indexers and any plugin you add, all in one search. When one site changes or goes down,
+> the others keep playing. On top of that, it can stream from torrents too: whole albums, exactly as they were
+> released, lossless FLAC and all. No account, no ads, no single company that can switch it off, and your listening
+> history never leaves your device.
 
 ## ✨ Features
 
-- 🧲 **Play from a torrent** — paste a magnet link, info hash or `.torrent` link, or open a `.torrent` file. It shows up as
-  an album with tracks, artist and cover.
-- ▶️ **Instant playback** — music starts within seconds, without waiting for the download. Seek anywhere, queue an
-  album, and use your media keys.
 - 🔍 **Search** — one search across all your music sources. Click an artist's name anywhere to see everything by them.
+- 🔌 **Sources and plugins** — add the music sources you like in Settings. The Internet Archive and several free-music
+  collections are ready to use, popular torrent sites can be switched on, and streaming services and more can be
+  installed as plugins.
+- ▶️ **Instant playback** — music starts within seconds from any source, even a torrent, without waiting for a
+  download. Seek anywhere, queue an album, and use your media keys.
+- 🧲 **Stream from torrents** — paste a magnet link, info hash or `.torrent` link, or open a `.torrent` file. It shows up
+  as an album with tracks, artist and cover.
 - 🏠 **Home** — more from the artists you play most, plus a chart in their genre. Your listening history stays on your
-  computer and can be cleared in Settings.
+  device and can be cleared in Settings.
 - 🧭 **Explore** — top albums and songs from Spotify, YouTube Music, Apple Music and ListenBrainz, by country or language.
   Pick one and Chomusuke finds it and plays it.
-- 🔌 **Sources and plugins** — add the music sources you like in Settings. The Internet Archive and several free-music
-  collections are ready to use, popular torrent sites can be switched on, and more can be installed as plugins.
+- 🎤 **Lyrics** — the words of the song that's playing. Synced lyrics follow along, with the line being sung lit up.
+- 📻 **Keeps the music going** — when an album or playlist ends, Chomusuke plays on with songs by similar artists. Can be
+  switched off.
 - 💾 **Save offline** — keep whole albums so they play instantly, even without a connection. Recently played music is
   kept too, within a disk limit you choose.
 - 👍 **Likes and dislikes** — rate songs, and disliked songs are skipped. Your ratings follow a song across different
   releases.
 - 🎼 **Playlists** — mix songs from any album and any source, reorder, shuffle, and move on to the next album
   automatically.
+- 📱 **On your phone** — an Android app with the bottom tabs you know from other music apps, a mini player and a
+  full-screen Now Playing with lyrics. It keeps playing in the background, with controls on the lock screen and in
+  notifications, and it runs its own torrent engine, so no computer is needed.
 - 🤝 **Sharing** — choose whether Chomusuke shares what you have with other listeners, and set an upload limit. One switch
   turns all sharing off.
 - 💬 **Discord status** — show what you're listening to, with a button that sends friends to Chomusuke. Optional.
@@ -28,6 +42,9 @@ Desktop music player that streams audio straight from torrents 🎶
   drifting sakura petals or snow.
 - 📦 **Backup** — move your ratings, saved albums, playlists and look to another computer.
 - 🔄 **Updates** — Chomusuke tells you when a new version is out.
+
+On Android, plugins (and so the Explore charts), sharing, Discord status, backup and updates aren't there yet: they're
+desktop-only for now.
 
 ## ⬇️ Download
 
@@ -39,9 +56,10 @@ Get the latest build from **[Releases → Latest](https://github.com/notKvS/chom
 | 🪟 Windows | `Chomusuke-<version>-win-x64.exe` (installer) or `-win-x64.zip` (portable) |
 | 🍎 macOS (Apple silicon) | `Chomusuke-<version>-mac-arm64.dmg` |
 | 🐧 Linux | `Chomusuke-<version>-linux-x86_64.AppImage` or `-linux-amd64.deb` |
+| 📱 Android (64-bit) | `Chomusuke-<version>-android-arm64.apk` |
 
-Builds are unsigned: on Windows choose *More info → Run anyway*; on macOS right-click the app → *Open* the first
-time.
+Desktop builds are unsigned: on Windows choose *More info → Run anyway*; on macOS right-click the app → *Open* the
+first time. On Android, open the APK and allow your browser or file manager to install apps when asked.
 
 ## 🏗️ How it works
 
