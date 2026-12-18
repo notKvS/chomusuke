@@ -10,12 +10,10 @@ interface Props {
   onSubmit: (input: string) => void
   /** Shows a back arrow. */
   onBack?: () => void
-  /** Shows a settings gear. */
-  onSettings?: () => void
 }
 
 /** The page title with a search button, which opens the search field in its place. */
-export function MobileTopBar({ title, query, onSubmit, onBack, onSettings }: Props) {
+export function MobileTopBar({ title, query, onSubmit, onBack }: Props) {
   const [searching, setSearching] = useState(query !== undefined)
   const [value, setValue] = useState(query ?? '')
 
@@ -66,11 +64,6 @@ export function MobileTopBar({ title, query, onSubmit, onBack, onSettings }: Pro
           <button type="button" className="icon-button" onClick={() => setSearching(true)} aria-label="Search">
             <Icon name="search" size={22} />
           </button>
-          {onSettings && (
-            <button type="button" className="icon-button" onClick={onSettings} aria-label="Settings">
-              <Icon name="settings" size={22} />
-            </button>
-          )}
         </>
       )}
     </header>

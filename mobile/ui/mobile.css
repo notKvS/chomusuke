@@ -1,11 +1,18 @@
-/* The phone shell: top bar, page, mini player and tabs in a column, with Now Playing over them. The activity is
+/* The phone shell: top bar and page in a column, with the mini player and the floating tabs over the page's bottom
+   and Now Playing over all of them. The activity is
    edge-to-edge, so the bars pad themselves with the safe-area insets. */
 
 @layer components {
   .mobile-app {
     --m-topbar-height: 3.5rem;
-    --m-tabbar-height: 3.75rem;
+    --m-tabbar-height: 3.625rem;
     --m-mini-height: 3.75rem;
+    /* The tabs float above the bottom edge, the mini player floats above the tabs; --m-stack-top is where the topmost
+       of them ends, so the page and the toast can clear it. */
+    --m-dock-bottom: calc(0.5rem + env(safe-area-inset-bottom));
+    --m-dock-top: calc(var(--m-dock-bottom) + var(--m-tabbar-height));
+    --m-stack-top: var(--m-dock-top);
+    position: relative;
     display: flex;
     flex-direction: column;
     height: 100dvh;
@@ -13,8 +20,13 @@
     -webkit-tap-highlight-color: transparent;
   }
 
+  .mobile-app.has-player {
+    --m-stack-top: calc(var(--m-dock-top) + 0.5rem + var(--m-mini-height));
+  }
+
   .mobile-app > .content {
     flex: 1;
+    padding-bottom: calc(var(--m-stack-top) + 0.5rem);
     min-height: 0;
     overflow: hidden auto;
     overscroll-behavior: contain;
@@ -36,8 +48,8 @@
     margin-bottom: 2rem;
   }
 
-  /* The top bar already says Explore. */
-  .mobile-app .explore > .search__title {
+  /* The top bar already says the page's name. */
+  .mobile-app :is(.explore, .settings) > .search__title {
     display: none;
   }
 
@@ -104,13 +116,15 @@
   /* ---------- Mini player ---------- */
 
   .mini-player {
-    position: relative;
+    position: absolute;
+    z-index: 2;
+    right: calc(0.5rem + env(safe-area-inset-right));
+    bottom: calc(var(--m-dock-top) + 0.5rem);
+    left: calc(0.5rem + env(safe-area-inset-left));
     display: flex;
-    flex: none;
     align-items: center;
     gap: 0.25rem;
     height: var(--m-mini-height);
-    margin: 0.375rem 0.5rem;
     padding: 0 0.25rem 0 0.5rem;
     overflow: hidden;
     border: 0.0625rem solid rgb(var(--tint-rgb) / 0.14);
@@ -179,50 +193,133 @@
   /* ---------- Tabs ---------- */
 
   .tabbar {
+    position: absolute;
+    z-index: 2;
+    right: calc(0.75rem + env(safe-area-inset-right));
+    bottom: var(--m-dock-bottom);
+    left: calc(0.75rem + env(safe-area-inset-left));
+    box-sizing: border-box;
     display: flex;
-    flex: none;
-    padding-bottom: env(safe-area-inset-bottom);
-    border-top: 0.0625rem solid rgb(var(--tint-rgb) / 0.08);
-    background: rgb(var(--bg-rgb) / 0.92);
+    gap: 0.25rem;
+    align-items: center;
+    width: fit-content;
+    height: var(--m-tabbar-height);
+    margin-inline: auto;
+    padding: 0.375rem;
+    border: 0.0625rem solid rgb(var(--tint-rgb) / 0.1);
+    border-radius: 1.75rem;
+    background: rgb(var(--bg-rgb) / 0.72);
+    box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.28);
+    backdrop-filter: blur(1rem) saturate(1.4);
+  }
+
+  /* Sits on the active button; TabBar measures it into --pill-x and --pill-w. The body inside is the accent pill. */
+  .tabbar__pill {
+    position: absolute;
+    top: 0.375rem;
+    left: 0;
+    width: var(--pill-w, 0);
+    height: 2.75rem;
+    transform: translateX(var(--pill-x, 0));
+  }
+
+  .tabbar.is-ready .tabbar__pill {
+    transition:
+      transform 420ms cubic-bezier(0.34, 1.56, 0.64, 1),
+      width 420ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .tabbar__pill-body {
+    display: block;
+    height: 100%;
+    border-radius: 9999px;
+    background: var(--accent);
+    animation: tabbar-stretch 420ms ease-out;
   }
 
   .tabbar__tab {
+    position: relative;
     display: flex;
-    flex: 1;
-    flex-direction: column;
+    flex: none;
     align-items: center;
     justify-content: center;
-    gap: 0.125rem;
-    height: var(--m-tabbar-height);
+    height: 2.75rem;
+    padding: 0 0.875rem;
     color: var(--text-2);
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     font-weight: 700;
-  }
-
-  .tabbar__tab svg {
-    box-sizing: content-box;
-    padding: 0.1875rem 1.125rem;
-    border-radius: 1rem;
-    transition: background 0.15s;
+    transition: color 200ms;
   }
 
   .tabbar__tab.is-active {
-    color: var(--text);
+    padding: 0 1rem;
+    color: var(--on-accent);
   }
 
   .tabbar__tab.is-active svg {
-    color: var(--accent);
-    background: rgb(var(--accent-rgb) / 0.16);
+    animation: tabbar-bounce 320ms;
+  }
+
+  .tabbar__label {
+    max-width: 0;
+    overflow: hidden;
+    opacity: 0;
+    white-space: nowrap;
+    transition:
+      max-width 260ms,
+      opacity 200ms 80ms;
+  }
+
+  .tabbar__tab.is-active .tabbar__label {
+    max-width: 5rem;
+    margin-left: 0.375rem;
+    opacity: 1;
+  }
+
+  @keyframes tabbar-stretch {
+    0% {
+      transform: scale(1);
+    }
+    35% {
+      transform: scale(1.18, 0.92);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+
+  @keyframes tabbar-bounce {
+    0% {
+      transform: scale(1);
+    }
+    30% {
+      transform: scale(0.8);
+    }
+    65% {
+      transform: scale(1.12);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tabbar.is-ready .tabbar__pill,
+    .tabbar .tabbar__tab,
+    .tabbar .tabbar__label {
+      transition: none;
+    }
+
+    .tabbar .tabbar__pill-body,
+    .tabbar .tabbar__tab.is-active svg {
+      animation: none;
+    }
   }
 
   /* ---------- Toast ---------- */
 
   .mobile-app .toast {
-    bottom: calc(var(--m-tabbar-height) + env(safe-area-inset-bottom) + 0.75rem);
-  }
-
-  .mobile-app.has-player .toast {
-    bottom: calc(var(--m-tabbar-height) + var(--m-mini-height) + env(safe-area-inset-bottom) + 1.5rem);
+    bottom: calc(var(--m-stack-top) + 0.75rem);
   }
 
   /* ---------- Library tab ---------- */

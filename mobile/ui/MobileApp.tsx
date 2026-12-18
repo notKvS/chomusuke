@@ -2,7 +2,6 @@ import { onBackButtonPress } from '@tauri-apps/api/app'
 import { useEffect, useRef, useState } from 'react'
 import { ArtistSearchContext } from '../../src/renderer/src/components/ArtistLink'
 import { Icon } from '../../src/renderer/src/components/Icon'
-import type { View } from '../../src/renderer/src/navigation'
 import { PageContent } from '../../src/renderer/src/PageContent'
 import { queueEdges } from '../../src/renderer/src/queue'
 import { useAppearance } from '../../src/renderer/src/theme/useAppearance'
@@ -12,26 +11,10 @@ import { LibraryPage } from './components/LibraryPage.tsx'
 import { MiniPlayer } from './components/MiniPlayer.tsx'
 import { MobileTopBar } from './components/MobileTopBar.tsx'
 import { NowPlaying } from './components/NowPlaying.tsx'
-import { type Tab, TabBar } from './components/TabBar.tsx'
+import { TabBar } from './components/TabBar.tsx'
 import { createNativeAudio } from './native-audio-tauri.ts'
+import { TAB_TITLES, type Tab, tabOf } from './tabs.ts'
 import './mobile.css'
-
-/** The tab a page belongs to; search results, albums and overlays belong to none. */
-function tabOf(view: View): Tab | undefined {
-  switch (view.kind) {
-    case 'home':
-    case 'explore':
-    case 'library':
-      return view.kind
-    case 'liked':
-    case 'saved':
-    case 'playlist':
-    case 'settings':
-      return 'library'
-  }
-}
-
-const TAB_TITLES: Record<Tab, string> = { home: 'Home', explore: 'Explore', library: 'Library' }
 
 /**
  * The phone shell: the same `useShell` as the desktop `App`, laid out as a top bar with search, the page, a mini player and
@@ -77,7 +60,6 @@ export function MobileApp() {
           query={view.kind === 'search' ? view.query : undefined}
           onSubmit={shell.submitSearch}
           onBack={!isTabRoot && canGoBack ? goBack : undefined}
-          onSettings={view.kind === 'library' ? () => goSettings() : undefined}
         />
         <main className="content" ref={nav.contentRef} onScroll={e => nav.rememberScroll(e.currentTarget.scrollTop)}>
           {view.kind === 'library' ? (
@@ -114,7 +96,7 @@ export function MobileApp() {
           )}
         </main>
         <MiniPlayer player={player} onOpen={() => setNowPlayingOpen(true)} />
-        <TabBar active={tab} onSelect={next => goTo({ kind: next })} />
+        <TabBar active={tab} onSelect={next => (next === 'settings' ? goSettings() : goTo({ kind: next }))} />
         {showNowPlaying && (
           <NowPlaying
             player={player}
