@@ -28,6 +28,9 @@ librqbit = { version = "9.1", default-features = false, features = ["rust-tls", 
 # Only for its error type, to tell unsafe file paths from other bad torrents.
 librqbit-core = { version = "9.1", default-features = false }
 percent-encoding = "2"
+# The stream server's http route fetches plugin audio with it. librqbit and tauri-plugin-http already build 0.12 with
+# rustls, so this adds no TLS stack. No proxy and no redirects (the route does both itself, to check every hop).
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream"] }
 serde = { version = "1", features = ["derive"] }
 tauri = { version = "2", features = [] }
 tauri-plugin-fs = "2"
@@ -40,6 +43,5 @@ tokio = { version = "1", features = ["full"] }
 tokio-util = { version = "0.7", features = ["io"] }
 
 [dev-dependencies]
-reqwest = { version = "0.12", default-features = false }
 serde_json = "1"
 tempfile = "3"

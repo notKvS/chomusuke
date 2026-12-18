@@ -1,6 +1,7 @@
-// The phone's counterpart of the desktop stream server (src/main/stream-server.ts): the webview's <audio> reads
-// torrent files from it over 127.0.0.1, with Range requests for seeking. A per-launch token in every URL and a Host
-// check (against DNS rebinding) keep other apps and web pages out.
+// The phone's counterpart of the desktop stream server (src/main/stream-server.ts): the native player reads torrent
+// files (`/media/...`) and plugin audio (`/http/...`, see http_source.rs) from it over 127.0.0.1, with Range requests
+// for seeking. A per-launch token in every URL and a Host check (against DNS rebinding) keep other apps and web pages
+// out.
 use std::{io::SeekFrom, net::Ipv4Addr, sync::Arc};
 
 use axum::{
@@ -17,32 +18,46 @@ use tokio_util::io::ReaderStream;
 
 use crate::{
     engine::{find, media_type},
+    http_source::HttpAlbums,
     range::{Requested, parse_range},
 };
 
 struct Server {
     session: Arc<Session>,
+    albums: Arc<HttpAlbums>,
     token: String,
     host: String,
 }
 
-/// Starts serving the media files of `session`'s torrents and returns the base URL,
-/// `http://127.0.0.1:<port>/media/<token>`: append `/<info hash>/<file index>`.
-pub async fn start(session: Arc<Session>) -> anyhow::Result<String> {
+/// The two URL prefixes the player is given.
+pub struct Bases {
+    /// `http://127.0.0.1:<port>/media/<token>`: append `/<info hash>/<file index>`.
+    pub media: String,
+    /// `http://127.0.0.1:<port>/http/<token>`: append `/<album id>/<file index>`.
+    pub http: String,
+}
+
+/// Starts serving the media files of `session`'s torrents and the http albums in `albums`.
+pub async fn start(session: Arc<Session>, albums: Arc<HttpAlbums>) -> anyhow::Result<Bases> {
     let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await?;
     let host = listener.local_addr()?.to_string();
     let token = new_token()?;
-    let base = format!("http://{host}/media/{token}");
+    let bases = Bases {
+        media: format!("http://{host}/media/{token}"),
+        http: format!("http://{host}/http/{token}"),
+    };
     let server = Arc::new(Server {
         session,
+        albums,
         token,
         host,
     });
     let app = Router::new()
         .route("/media/{token}/{info_hash}/{index}", get(serve))
+        .route("/http/{token}/{id}/{index}", get(serve_http))
         .with_state(server);
     tokio::spawn(async move { axum::serve(listener, app).await });
-    Ok(base)
+    Ok(bases)
 }
 
 fn new_token() -> anyhow::Result<String> {
@@ -66,7 +81,28 @@ async fn serve(
     Path((token, info_hash, index)): Path<(String, String, usize)>,
     headers: HeaderMap,
 ) -> Response {
-    let mut res = respond(&server, &token, &info_hash, index, &headers).await;
+    harden(match denied(&server, &token, &headers) {
+        Some(refusal) => refusal,
+        None => respond(&server, &info_hash, index, &headers).await,
+    })
+}
+
+async fn serve_http(
+    State(server): State<Arc<Server>>,
+    Path((token, id, index)): Path<(String, String, usize)>,
+    headers: HeaderMap,
+) -> Response {
+    harden(match denied(&server, &token, &headers) {
+        Some(refusal) => refusal,
+        None => {
+            let range = headers.get(header::RANGE).and_then(|v| v.to_str().ok());
+            server.albums.serve(&id, index, range).await
+        }
+    })
+}
+
+/// What no response may lack, whatever it carries: nothing a server sent can be sniffed into a page or script.
+fn harden(mut res: Response) -> Response {
     let h = res.headers_mut();
     h.insert(
         header::X_CONTENT_TYPE_OPTIONS,
@@ -80,19 +116,18 @@ async fn serve(
     res
 }
 
-async fn respond(
-    server: &Server,
-    token: &str,
-    info_hash: &str,
-    index: usize,
-    headers: &HeaderMap,
-) -> Response {
+/// The refusal for a request that isn't from the player: a Host that isn't ours, or a wrong token.
+fn denied(server: &Server, token: &str, headers: &HeaderMap) -> Option<Response> {
     if headers.get(header::HOST).and_then(|v| v.to_str().ok()) != Some(server.host.as_str()) {
-        return StatusCode::FORBIDDEN.into_response();
+        return Some(StatusCode::FORBIDDEN.into_response());
     }
     if !same(token, &server.token) {
-        return StatusCode::NOT_FOUND.into_response();
+        return Some(StatusCode::NOT_FOUND.into_response());
     }
+    None
+}
+
+async fn respond(server: &Server, info_hash: &str, index: usize, headers: &HeaderMap) -> Response {
     let Some(torrent) = find(&server.session, info_hash) else {
         return StatusCode::NOT_FOUND.into_response();
     };
@@ -146,11 +181,94 @@ async fn respond(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::http_source::{HttpFile, Policy};
 
     #[test]
     fn tokens_are_compared_whole() {
         assert!(same("abc", "abc"));
         assert!(!same("abc", "abd"));
         assert!(!same("abc", "abcd"));
+    }
+
+    const ID: &str = "0123456789abcdef0123456789abcdef01234567";
+
+    /// A stream server over an idle, offline session, with one http album whose only track is `upstream`.
+    async fn started(upstream: &str) -> (Bases, tempfile::TempDir) {
+        let dir = tempfile::tempdir().unwrap();
+        let session = Session::new_with_opts(
+            dir.path().to_owned(),
+            librqbit::SessionOptions {
+                dht: None,
+                disable_trackers: true,
+                disable_local_service_discovery: true,
+                persistence: None,
+                listen: None,
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        let albums = Arc::new(HttpAlbums::new(Policy::AllowLocal));
+        let file = HttpFile {
+            url: upstream.into(),
+            headers: Vec::new(),
+            mime: "audio/mpeg".into(),
+        };
+        albums.insert(ID.into(), vec![file]).unwrap();
+        (start(session, albums).await.unwrap(), dir)
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn the_http_route_wants_the_token_and_our_host() {
+        let upstream = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+            .await
+            .unwrap();
+        let upstream_url = format!("http://{}/a.mp3", upstream.local_addr().unwrap());
+        tokio::spawn(async move {
+            let app = Router::new().route(
+                "/a.mp3",
+                get(|| async { ([(header::CONTENT_TYPE, "audio/ogg")], "song") }),
+            );
+            axum::serve(upstream, app).await
+        });
+        let (bases, _dir) = started(&upstream_url).await;
+        let client = reqwest::Client::new();
+
+        let res = client
+            .get(format!("{}/{ID}/0", bases.http))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(res.status(), 200);
+        assert_eq!(res.headers()["content-type"], "audio/ogg");
+        assert_eq!(res.headers()["x-content-type-options"], "nosniff");
+        assert_eq!(
+            res.headers()["content-security-policy"],
+            "default-src 'none'; sandbox"
+        );
+        assert_eq!(res.headers()["cache-control"], "no-store");
+        assert_eq!(res.text().await.unwrap(), "song");
+
+        let (origin, _) = bases.http.rsplit_once('/').unwrap();
+        let wrong_token = client
+            .get(format!("{origin}/nottoken/{ID}/0"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(wrong_token.status(), 404);
+        let wrong_host = client
+            .get(format!("{}/{ID}/0", bases.http))
+            .header("Host", "evil.example")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(wrong_host.status(), 403);
+        let unknown = client
+            .get(format!("{}/{ID}/1", bases.http))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(unknown.status(), 404);
+        assert_eq!(unknown.headers()["x-content-type-options"], "nosniff");
     }
 }

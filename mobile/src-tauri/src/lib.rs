@@ -1,10 +1,12 @@
 mod engine;
 #[cfg(feature = "fixture")]
 mod fixture;
+mod http_source;
 mod range;
 mod stream;
 
 use engine::{AddError, AddSource, Engine, TorrentMeta, TorrentStats};
+use http_source::HttpFile;
 use tauri::{Manager, State};
 
 #[tauri::command]
@@ -28,6 +30,16 @@ fn torrent_stats(engine: State<'_, Engine>) -> Vec<TorrentStats> {
 #[tauri::command]
 fn media_base(engine: State<'_, Engine>) -> String {
     engine.media_base().to_owned()
+}
+
+#[tauri::command]
+fn http_album(id: String, files: Vec<HttpFile>, engine: State<'_, Engine>) -> Result<(), String> {
+    engine.http_album(id, files)
+}
+
+#[tauri::command]
+fn http_base(engine: State<'_, Engine>) -> String {
+    engine.http_base().to_owned()
 }
 
 #[cfg(feature = "fixture")]
@@ -77,6 +89,8 @@ pub fn run() {
             torrent_remove,
             torrent_stats,
             media_base,
+            http_album,
+            http_base,
             #[cfg(feature = "fixture")]
             fixture_magnet,
         ])

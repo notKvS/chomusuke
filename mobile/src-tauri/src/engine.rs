@@ -9,6 +9,8 @@ use librqbit::{
 use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
 use serde::{Deserialize, Serialize};
 
+use crate::http_source::{HttpAlbums, HttpFile, Policy};
+
 /// Same table as `MEDIA_TYPES` in src/core/torrent-album.ts: the files that are served.
 pub const MEDIA_TYPES: [(&str, &str); 12] = [
     ("mp3", "audio/mpeg"),
@@ -105,6 +107,8 @@ pub struct TorrentStats {
 pub struct Engine {
     session: Arc<Session>,
     media_base: String,
+    http_base: String,
+    http_albums: Arc<HttpAlbums>,
     /// Peers every torrent starts with, on top of the DHT and trackers: the fixture seeder in fixture builds.
     initial_peers: Vec<SocketAddr>,
     #[cfg(feature = "fixture")]
@@ -127,10 +131,13 @@ impl Engine {
         options.disable_upload = true;
 
         let session = Session::new_with_opts(downloads, options).await?;
-        let media_base = crate::stream::start(session.clone()).await?;
+        let http_albums = Arc::new(HttpAlbums::new(Policy::Public));
+        let bases = crate::stream::start(session.clone(), http_albums.clone()).await?;
         Ok(Engine {
             session,
-            media_base,
+            media_base: bases.media,
+            http_base: bases.http,
+            http_albums,
             initial_peers,
             #[cfg(feature = "fixture")]
             fixture,
@@ -140,6 +147,16 @@ impl Engine {
     /// `http://127.0.0.1:<port>/media/<token>`: append `/<info hash>/<file index>`.
     pub fn media_base(&self) -> &str {
         &self.media_base
+    }
+
+    /// `http://127.0.0.1:<port>/http/<token>`: append `/<album id>/<file index>`.
+    pub fn http_base(&self) -> &str {
+        &self.http_base
+    }
+
+    /// Opens an http album: its files are fetched from the plugin's URLs when the player asks for them.
+    pub fn http_album(&self, id: String, files: Vec<HttpFile>) -> Result<(), String> {
+        self.http_albums.insert(id, files)
     }
 
     #[cfg(feature = "fixture")]
