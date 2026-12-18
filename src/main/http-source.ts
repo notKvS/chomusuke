@@ -1,9 +1,10 @@
 import { lookup } from 'node:dns/promises'
 import { Readable } from 'node:stream'
+import { extensionOf, httpAlbum, httpSongInfo, MIME_BY_EXTENSION } from '../core/http-album.ts'
 import { isPrivateHost } from '../core/net.ts'
 import type { HttpPlayable, HttpTrack } from '../core/providers/types.ts'
 import { SourceError } from '../core/source.ts'
-import type { Album, SongRef, Track } from '../shared/types.ts'
+import type { Album, SongRef } from '../shared/types.ts'
 import { logger } from './log.ts'
 import type { StreamableFile } from './stream-server.ts'
 
@@ -15,32 +16,6 @@ const MAX_REDIRECTS = 5
 const PROBE_TTL_MS = 10 * 60_000
 /** Waiting for the server to start answering; the body itself can take as long as the song plays. */
 const HEADERS_TIMEOUT_MS = 20_000
-
-const MIME_BY_EXTENSION: Record<string, string> = {
-  mp3: 'audio/mpeg',
-  m4a: 'audio/mp4',
-  mp4: 'audio/mp4',
-  aac: 'audio/aac',
-  ogg: 'audio/ogg',
-  oga: 'audio/ogg',
-  opus: 'audio/ogg',
-  webm: 'audio/webm',
-  flac: 'audio/flac',
-  wav: 'audio/wav',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  png: 'image/png',
-  webp: 'image/webp'
-}
-const FORMAT_BY_MIME: Record<string, string> = {
-  'audio/mpeg': 'MP3',
-  'audio/mp4': 'M4A',
-  'audio/aac': 'AAC',
-  'audio/ogg': 'OGG',
-  'audio/webm': 'WEBM',
-  'audio/flac': 'FLAC',
-  'audio/wav': 'WAV'
-}
 
 export interface HttpSourceOptions {
   /** Tests only: allow plain http and private addresses, and skip the DNS check. */
@@ -62,22 +37,6 @@ interface Entry {
   track: HttpTrack
   probe?: Probe
 }
-
-const extensionOf = (url: string): string => {
-  try {
-    const name = new URL(url).pathname.split('/').pop() ?? ''
-    return name.includes('.') ? name.slice(name.lastIndexOf('.') + 1).toLowerCase() : ''
-  } catch {
-    return ''
-  }
-}
-
-const slug = (title: string): string =>
-  title
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, '-')
-    .replace(/^-|-$/g, '')
-    .slice(0, 60)
 
 /**
  * Plays http albums: tracks that are plain https audio files (a plugin found the URLs). The player's <audio>
@@ -102,61 +61,21 @@ export class HttpSource {
 
   /** Opens an album (nothing is fetched until a track is played). */
   load(playable: HttpPlayable): Album {
-    if (playable.tracks.length === 0) throw new SourceError('That source has no playable tracks.')
-    const base = `${this.mediaBaseUrl}/${playable.id}`
-    const artist = playable.hints?.artist ?? playable.artist
-    const tracks: Track[] = playable.tracks.map((t, index) => ({
-      id: `${playable.id}:${index}`,
-      key: `${index + 1}-${slug(t.title) || 'track'}`,
-      fileIndex: index,
-      title: t.title,
-      artist: t.artist ?? artist,
-      trackNo: playable.tracks.length > 1 ? index + 1 : undefined,
-      duration: t.duration,
-      format: t.format ?? FORMAT_BY_MIME[t.mime ?? ''] ?? (extensionOf(t.url).toUpperCase() || 'STREAM'),
-      size: 0,
-      url: `${base}/${index}`
-    }))
-    const entries: Entry[] = playable.tracks.map(track => ({ track }))
-    // The cover goes through the stream server too, as one more file: the player window may only load images from there.
-    let coverUrl: string | undefined
-    if (playable.coverUrl) {
-      entries.push({ track: { title: 'Cover', url: playable.coverUrl } })
-      coverUrl = `${base}/${entries.length - 1}`
-    }
-    const album: Album = {
-      infoHash: playable.id,
-      source: 'http',
-      title: playable.hints?.title ?? playable.title,
-      artist,
-      coverUrl,
-      tracks,
-      totalSize: 0
-    }
+    const { album, files } = httpAlbum(playable, this.mediaBaseUrl)
     this.albums.delete(playable.id)
-    this.albums.set(playable.id, { album, entries, origin: playable.origin })
+    this.albums.set(playable.id, { album, entries: files.map(track => ({ track })), origin: playable.origin })
     if (this.albums.size > MAX_ALBUMS) {
       const oldest = this.albums.keys().next().value
       if (oldest !== undefined) this.albums.delete(oldest)
     }
-    log.info(`opened “${album.title}”: ${tracks.length} track(s)`)
+    log.info(`opened “${album.title}”: ${album.tracks.length} track(s)`)
     return album
   }
 
   /** What's needed to rate a track and find it again later (the counterpart of TorrentEngine.songInfo). */
   songInfo(infoHash: string, key: string): Omit<SongRef, 'id' | 'fingerprint'> | undefined {
     const loaded = this.albums.get(infoHash)
-    const track = loaded?.album.tracks.find(t => t.key === key)
-    if (!loaded || !track) return undefined
-    return {
-      infoHash,
-      key,
-      title: track.title,
-      artist: track.artist,
-      album: loaded.album.title,
-      duration: track.duration,
-      http: loaded.origin
-    }
+    return loaded && httpSongInfo(loaded.album, loaded.origin, key)
   }
 
   /** The stream server's lookup for a media URL of an http album. */

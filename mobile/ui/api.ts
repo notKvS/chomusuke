@@ -15,6 +15,7 @@ import { ProviderSettingsStore, type SecretBox } from '../../src/core/providers/
 import { RatingsStore } from '../../src/core/ratings.ts'
 import { createSimilarSongs } from '../../src/core/similar.ts'
 import type { ChomusukeApi, LibraryView, TorrentStats, UpdateState } from '../../src/shared/types.ts'
+import { PhoneHttpSource } from './http-albums.ts'
 import { openPluginFrame } from './plugins/frame.ts'
 import { PhonePlugins } from './plugins/host.ts'
 import { desktopUserAgent } from './plugins/user-agent.ts'
@@ -73,7 +74,12 @@ export async function createPhoneApi({
 
   const covers = new CoverFinder()
   const registry = new ProviderRegistry((albums, signal) => covers.fill(albums, signal))
-  const [version, mediaBase, magnet] = await Promise.all([getVersion(), invoke<string>('media_base'), fixtureMagnet()])
+  const [version, mediaBase, httpBase, magnet] = await Promise.all([
+    getVersion(),
+    invoke<string>('media_base'),
+    invoke<string>('http_base'),
+    fixtureMagnet()
+  ])
   // A fixture build must never reach archive.org or an indexer: it searches nothing and plays only its own album.
   if (magnet) console.info('[fixture] magnet:', magnet)
   const plugins = new PhonePlugins({
@@ -97,6 +103,7 @@ export async function createPhoneApi({
 
   const core = createCoreApi({
     torrents: new PhoneTorrents(invoke, mediaBase),
+    httpSource: new PhoneHttpSource(invoke, httpBase),
     registry,
     settings,
     ratings,

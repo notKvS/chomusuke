@@ -27,7 +27,7 @@ export interface TorrentSource {
 /** What the player's API works with; each platform builds its own. */
 export interface CoreApiDeps {
   torrents: TorrentSource
-  /** Albums of plain https tracks (stream plugins); absent on the phone for now. */
+  /** Albums of plain https tracks (stream plugins). */
   httpSource?: {
     load(p: HttpPlayable): Promise<Album>
     /** An http song has no magnet: it is found again through its plugin (`http`). */
