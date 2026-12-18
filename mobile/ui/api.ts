@@ -17,6 +17,7 @@ import { createSimilarSongs } from '../../src/core/similar.ts'
 import type { ChomusukeApi, LibraryView, TorrentStats, UpdateState } from '../../src/shared/types.ts'
 import { openPluginFrame } from './plugins/frame.ts'
 import { PhonePlugins } from './plugins/host.ts'
+import { desktopUserAgent } from './plugins/user-agent.ts'
 import { PhoneTorrents } from './torrents.ts'
 
 const log = logger('app')
@@ -78,7 +79,7 @@ export async function createPhoneApi({
   const plugins = new PhonePlugins({
     openFrame: openPluginFrame,
     fetch: platformFetch(),
-    userAgent: navigator.userAgent
+    userAgent: desktopUserAgent(navigator.userAgent)
   })
   const pluginRuntime = plugins.runtime.bind(plugins)
   const rebuildProviders = magnet

@@ -53,6 +53,37 @@
     display: none;
   }
 
+  /* ---------- Settings: plugin rows ---------- */
+
+  /* The desktop row is one line (grip, icon, text, Test, edit, delete, switch), which leaves the text a few
+     characters at phone width. Here the text takes the first line with the icon and the buttons go below it. */
+  .mobile-app .source-row {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem 0.75rem;
+    padding-inline: 0;
+  }
+
+  .mobile-app .source-row__text {
+    flex: 1 1 calc(100% - 3.75rem);
+  }
+
+  /* With the drag handle in front, the text has that much less. */
+  .mobile-app .source-row:has(.source-row__grip) .source-row__text {
+    flex-basis: calc(100% - 6.25rem);
+  }
+
+  /* The edit slot only lines buttons up from row to row, which the wrapped buttons no longer need. */
+  .mobile-app .source-row__slot {
+    display: none;
+  }
+
+  .mobile-app .plugin-dialog {
+    width: calc(100vw - 1.5rem);
+    max-height: calc(100dvh - 2rem);
+    overflow-y: auto;
+  }
+
   /* ---------- Top bar ---------- */
 
   .m-topbar {
