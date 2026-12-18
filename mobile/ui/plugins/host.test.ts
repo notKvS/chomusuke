@@ -303,6 +303,19 @@ test('disposing while the worker is still loading fails the call', async () => {
   assert.deepEqual(stops, [KEY])
 })
 
+test('a call on a disposed host fails at once and starts no worker', async () => {
+  const { host, starts, stops } = setup()
+  host.dispose()
+
+  await assert.rejects(
+    host.call('search', {}),
+    (error: Error) => error instanceof PluginError && error.message === 'Jamendo stopped.'
+  )
+  await settle()
+  assert.deepEqual(starts, [])
+  assert.deepEqual(stops, [])
+})
+
 test('a call whose signal is aborted rejects with the signal’s reason', async () => {
   const { host } = setup()
   const controller = new AbortController()

@@ -1,5 +1,8 @@
 // The relay inside the sandboxed plugin frame: it starts plugin workers and forwards messages over one MessagePort.
 // All checks happen on the main page; this only moves messages.
+// Tauri injects its IPC (window.ipc, __TAURI_INTERNALS__) into this frame too, so anything that runs here can reach
+// native commands. The relay must therefore never evaluate, import or load anything it receives, except as the blob
+// source of a worker (which has no IPC of its own).
 let port = null
 const workers = new Map()
 

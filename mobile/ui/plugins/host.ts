@@ -50,6 +50,7 @@ export class PhonePluginHost implements PluginRuntime {
   private readonly code: string
   private readonly deps: { frame: () => Promise<PluginFrameLike>; fetch: PluginFetch }
   private frame: PluginFrameLike | null = null
+  private disposed = false
   private started: Promise<void> | null = null
   /** Identifies one start, so a frame that opens or a timer that fires after a dispose does nothing. */
   private run: object | null = null
@@ -74,6 +75,8 @@ export class PhonePluginHost implements PluginRuntime {
   }
 
   async call(method: PluginMethod, args: unknown, signal?: AbortSignal): Promise<unknown> {
+    // A worker started now would sit under a key nothing routes to, and its start timeout could stop a newer host's.
+    if (this.disposed) throw new PluginError(`${this.manifest.name} stopped.`)
     await this.start()
     const frame = this.frame
     if (!frame) throw new PluginError(`${this.manifest.name} isn't running.`)
@@ -92,7 +95,7 @@ export class PhonePluginHost implements PluginRuntime {
         finish()
         reject(new PluginError(`${this.manifest.name} took too long to answer.`))
         // A worker stuck in a loop would burn a core forever; stop it (the next call starts a new one).
-        this.dispose(`${method} didn't answer within ${CALL_TIMEOUT_MS / 1000} s`)
+        this.stop(`${method} didn't answer within ${CALL_TIMEOUT_MS / 1000} s`)
       }, CALL_TIMEOUT_MS)
       this.pending.set(id, {
         resolve: value => {
@@ -138,7 +141,7 @@ export class PhonePluginHost implements PluginRuntime {
       }
       const err = failure(error)
       loading.reject(err)
-      this.dispose(`its code failed to load: ${err.message}`)
+      this.stop(`its code failed to load: ${err.message}`)
       return
     }
     const entry = this.pending.get(id)
@@ -154,8 +157,14 @@ export class PhonePluginHost implements PluginRuntime {
     else entry.reject(failure(error))
   }
 
-  /** Stops the worker and fails everything waiting on it; `reason` is logged when it's a problem. */
-  dispose(reason?: string): void {
+  /** Retires this host for good (its plugin was switched off or its code replaced): later calls fail at once. */
+  dispose(): void {
+    this.disposed = true
+    this.stop()
+  }
+
+  /** Stops the worker and fails everything waiting on it; `reason` is logged when it's a problem. The next call starts a new worker. */
+  private stop(reason?: string): void {
     if (reason) console.warn(`[plugins] ${this.manifest.id}: stopping the plugin: ${reason}`)
     if (this.startTimer) clearTimeout(this.startTimer)
     this.startTimer = null
@@ -210,7 +219,7 @@ export class PhonePluginHost implements PluginRuntime {
     const started = new Promise<void>((resolve, reject) => {
       const failToStart = (why: string) => {
         reject(new PluginError(`${this.manifest.name} failed to start.`))
-        this.dispose(why)
+        this.stop(why)
       }
       this.startTimer = setTimeout(
         () => failToStart(`it didn't start within ${START_TIMEOUT_MS / 1000} s`),

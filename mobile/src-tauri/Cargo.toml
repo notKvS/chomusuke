@@ -36,8 +36,8 @@ tauri = { version = "2", features = [] }
 tauri-plugin-fs = "2"
 # No default cookie store: a plugin that signs in keeps its cookies itself (in memory, per plugin), and the cookie store
 # would otherwise send one plugin's cookies to another's requests. rustls-tls, http2, charset and system-proxy are the
-# other defaults, kept. unsafe-headers lets a plugin's request carry headers the fetch API normally forbids (Origin,
-# Cookie, ...), and lets responses expose Set-Cookie.
+# other defaults, kept. unsafe-headers lets our requests set headers the fetch API normally forbids (Cookie, Referer,
+# ...) and drop Origin by sending it empty.
 tauri-plugin-http = { version = "2", default-features = false, features = ["rustls-tls", "http2", "charset", "system-proxy", "unsafe-headers"] }
 tokio = { version = "1", features = ["full"] }
 tokio-util = { version = "0.7", features = ["io"] }

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { installedPlatform, installPlatform, type Logger } from '../../../src/core/platform.ts'
 import { CookieJar } from '../../../src/core/plugin-host/cookie-jar.ts'
 import { PluginError, type PluginManifest } from '../../../src/core/plugin-host/manifest.ts'
 import { createPluginFetch, type PluginRequest } from './proxy.ts'
@@ -37,9 +38,12 @@ const request = (url: string, extra: Partial<PluginRequest> = {}): PluginRequest
   ...extra
 })
 
-const setup = (replies: Reply[], jar: CookieJar | null = null, hosts = MANIFEST.hosts) => {
+const setup = (replies: Reply[], jar: CookieJar | null = null, hosts = MANIFEST.hosts, timeoutMs?: number) => {
   const native = fakeNative(...replies)
-  const send = createPluginFetch({ ...MANIFEST, hosts }, { fetch: native.fetch, userAgent: USER_AGENT, jar })
+  const send = createPluginFetch(
+    { ...MANIFEST, hosts },
+    { fetch: native.fetch, userAgent: USER_AGENT, jar, ...(timeoutMs ? { timeoutMs } : {}) }
+  )
   return { ...native, send, call: (req: unknown) => send(req, new AbortController().signal) }
 }
 
@@ -348,4 +352,91 @@ test('a failing native request fails with a message that is safe to show', async
     assert.ok(!error.message.includes('10.0.0.5'))
     return true
   })
+})
+
+test('the request asks the native client not to follow redirects, and a response from another URL is refused', async () => {
+  const sent = setup([ok()])
+  await sent.call(request('https://api.example.org/a'))
+  assert.equal((sent.calls[0].init as { maxRedirections?: number }).maxRedirections, 0)
+
+  // A client that followed a redirect itself answers 200 from a URL the hop didn't ask for.
+  const followed = Object.defineProperty(ok('secret'), 'url', { value: 'https://evil.example.com/' })
+  const refused = setup([followed])
+  await assert.rejects(refused.call(request('https://api.example.org/a')), PluginError)
+
+  // The same URL (even with a fragment on ours) is fine.
+  const same = Object.defineProperty(ok(), 'url', { value: 'https://api.example.org/a' })
+  assert.equal((await setup([same]).call(request('https://api.example.org/a#top'))).status, 200)
+})
+
+test('a request that outlasts the timeout says it took too long, even when the native client rejects with its own error', async () => {
+  const { call } = setup(
+    [
+      init =>
+        new Promise((_resolve, reject) => {
+          // tauri-plugin-http rejects an aborted request with a plain Error, not the signal's reason.
+          init.signal?.addEventListener('abort', () => reject(new Error('Request cancelled')))
+        })
+    ],
+    null,
+    MANIFEST.hosts,
+    20
+  )
+  await assert.rejects(
+    call(request('https://api.example.org/slow')),
+    (error: Error) => error instanceof PluginError && error.message === 'Example took too long to answer.'
+  )
+})
+
+/** Runs `body` with the platform's logger replaced by a recorder; every warning comes back as one line. */
+async function withLog(body: () => Promise<void>): Promise<string[]> {
+  const lines: string[] = []
+  const previous = installedPlatform()
+  const sink = (scope: string): Logger => {
+    const write =
+      (level: string) =>
+      (...params: unknown[]) =>
+        void lines.push(`${scope} ${level} ${params.join(' ')}`)
+    return { debug: write('debug'), info: write('info'), warn: write('warn'), error: write('error') }
+  }
+  installPlatform({ files: {} as never, logger: sink })
+  try {
+    await body()
+  } finally {
+    if (previous) installPlatform(previous)
+  }
+  return lines
+}
+
+test('refused and failed requests are logged with the plugin id; the native detail stays in the log', async () => {
+  const lines = await withLog(async () => {
+    const { call } = setup([
+      async () => {
+        throw new Error('tcp connect error at 10.0.0.5:443')
+      }
+    ])
+    await assert.rejects(call(request('https://evil.example.com/x')), PluginError)
+    await assert.rejects(call(request('https://api.example.org/y')), (error: Error) => {
+      assert.ok(!error.message.includes('10.0.0.5'))
+      return true
+    })
+  })
+
+  assert.equal(lines.length, 2)
+  assert.match(
+    lines[0],
+    /^plugins warn example: network: GET https:\/\/evil\.example\.com\/x → Example isn.t allowed to contact evil\.example\.com/
+  )
+  assert.match(
+    lines[1],
+    /^plugins warn example: network: GET https:\/\/api\.example\.org\/y → tcp connect error at 10\.0\.0\.5:443$/
+  )
+})
+
+test('a request the plugin itself aborted is not logged', async () => {
+  const lines = await withLog(async () => {
+    const { send } = setup([ok()])
+    await assert.rejects(send(request('https://api.example.org/'), AbortSignal.abort()))
+  })
+  assert.deepEqual(lines, [])
 })

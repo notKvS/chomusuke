@@ -5,6 +5,7 @@
 // hosts on the default port only, the page's own Origin/Referer never sent, X-Plugin-* swapped in, cookies only
 // through the jar of a session plugin.
 
+import { logger } from '../../../src/core/log.ts'
 import type { CookieJar } from '../../../src/core/plugin-host/cookie-jar.ts'
 import { applyPluginHeaders } from '../../../src/core/plugin-host/headers.ts'
 import { hostAllowed, PluginError, type PluginManifest } from '../../../src/core/plugin-host/manifest.ts'
@@ -32,9 +33,13 @@ export interface ProxyDeps {
   userAgent: string
   /** Cookies for a plugin that signs in; null for the rest, which keep none. */
   jar: CookieJar | null
+  /** How long one request may take before it is cut off; tests shorten it. */
+  timeoutMs?: number
 }
 
 export type PluginFetch = (request: unknown, signal: AbortSignal) => Promise<PluginResponse>
+
+const log = logger('plugins')
 
 const MAX_REDIRECTS = 5
 const MAX_RESPONSE_BYTES = 10 * 1024 * 1024
@@ -169,22 +174,32 @@ export function createPluginFetch(manifest: PluginManifest, deps: ProxyDeps): Pl
     return body.buffer
   }
 
-  async function send(raw: unknown, signal: AbortSignal): Promise<PluginResponse> {
+  async function send(raw: unknown, signal: AbortSignal, timeout: AbortSignal): Promise<PluginResponse> {
     signal.throwIfAborted()
     const first = parse(raw)
     // Dropped for good once a redirect leaves the origin it was meant for.
     const wanted = { ...first.headers }
     let { url, method, body } = first
-    const abort = AbortSignal.any([signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)])
+    const abort = AbortSignal.any([signal, timeout])
 
     for (let redirects = 0; ; redirects++) {
-      const res = await deps.fetch(url.toString(), {
+      // Hand redirects back for vetting: `redirect: 'manual'` for any client, and the native option stated outright
+      // so this doesn't depend on how the platform's fetch wrapper maps one to the other.
+      const init: RequestInit & { maxRedirections: number } = {
         method,
         headers: headersFor(url, wanted),
         redirect: 'manual',
+        maxRedirections: 0,
         signal: abort,
         ...(body ? { body } : {})
-      })
+      }
+      const res = await deps.fetch(url.toString(), init)
+
+      // A client that followed a redirect anyway would have skipped the host checks on the hops it took.
+      if (res.url && withoutHash(res.url) !== withoutHash(url.toString())) {
+        await res.body?.cancel().catch(() => {})
+        throw refuse('was redirected without being asked.')
+      }
 
       if (deps.jar) {
         const host = url.hostname.replace(/\.$/, '')
@@ -218,15 +233,34 @@ export function createPluginFetch(manifest: PluginManifest, deps: ProxyDeps): Pl
   }
 
   return async (raw, signal) => {
+    const timeout = AbortSignal.timeout(deps.timeoutMs ?? REQUEST_TIMEOUT_MS)
+    // As on desktop, every refused or failed request is logged with the plugin's id; the plugin only gets the message.
+    const failed = (error: unknown) => {
+      const { method, url } = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
+      const what = `${typeof method === 'string' ? method.slice(0, 20) : '?'} ${typeof url === 'string' ? url.slice(0, 500) : '?'}`
+      log.warn(`${manifest.id}: network: ${what} → ${error instanceof Error ? error.message : String(error)}`)
+    }
     try {
-      return await send(raw, signal)
+      return await send(raw, signal, timeout)
     } catch (error) {
+      // Whoever asked to stop gets their own reason back (and nothing went wrong that is worth logging).
+      if (signal.aborted && !(error instanceof PluginError)) throw signal.reason
+      failed(error)
       if (error instanceof PluginError) throw error
-      // Whoever asked to stop gets their own reason back.
-      if (signal.aborted) throw signal.reason
+      // The native client rejects an aborted request with its own error, so the timeout is told apart by its signal.
+      if (timeout.aborted) throw refuse('took too long to answer.')
       // Native errors can carry addresses and internals; the plugin only learns that it failed.
-      if (error instanceof DOMException && error.name === 'TimeoutError') throw refuse('took too long to answer.')
       throw refuse('couldn’t complete a request.')
     }
+  }
+}
+
+const withoutHash = (value: string) => {
+  try {
+    const url = new URL(value)
+    url.hash = ''
+    return url.toString()
+  } catch {
+    return value
   }
 }
