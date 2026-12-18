@@ -7,10 +7,12 @@ const send = (key, message) => port.postMessage({ key, message })
 
 // A module worker cannot be started from a blob URL in this opaque origin (the WebView refuses it), but a classic
 // blob worker can, and it can import() a blob module. So the worker is a small classic bootstrap that imports the
-// plugin source as a module. Messages that arrive while the plugin module is still loading are held, then replayed.
+// plugin source as a module. Messages that arrive while the plugin module is still loading are held, then replayed
+// (except fetch replies, which the plugin's own fetch shim needs while it loads).
 const bootstrap = source => `
 const held = []
 const hold = (event) => {
+  if (event.data && typeof event.data === 'object' && 'fetchReply' in event.data) return
   event.stopImmediatePropagation()
   held.push(event.data)
 }
