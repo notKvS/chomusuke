@@ -1,10 +1,13 @@
 import { getVersion } from '@tauri-apps/api/app'
 import { invoke } from '@tauri-apps/api/core'
 import { createCoreApi } from '../../src/core/api/index.ts'
+import { createPluginsApi } from '../../src/core/api/plugins.ts'
 import { createArtistLookup } from '../../src/core/genres.ts'
 import { PlayHistory } from '../../src/core/history.ts'
 import { logger } from '../../src/core/log.ts'
+import { platformFetch } from '../../src/core/platform.ts'
 import { PlaylistStore } from '../../src/core/playlists.ts'
+import { BUNDLED_REPOSITORY, bundledPlugins } from '../../src/core/plugin-host/bundled.ts'
 import { buildProviders } from '../../src/core/providers/build.ts'
 import { CoverFinder } from '../../src/core/providers/covers.ts'
 import { ProviderRegistry } from '../../src/core/providers/registry.ts'
@@ -12,6 +15,8 @@ import { ProviderSettingsStore, type SecretBox } from '../../src/core/providers/
 import { RatingsStore } from '../../src/core/ratings.ts'
 import { createSimilarSongs } from '../../src/core/similar.ts'
 import type { ChomusukeApi, LibraryView, TorrentStats, UpdateState } from '../../src/shared/types.ts'
+import { openPluginFrame } from './plugins/frame.ts'
+import { PhonePlugins } from './plugins/host.ts'
 import { PhoneTorrents } from './torrents.ts'
 
 const log = logger('app')
@@ -59,18 +64,35 @@ export async function createPhoneApi({
   const playlists = new PlaylistStore(`${dataDir}/playlists.json`)
   const history = new PlayHistory(`${dataDir}/history.json`)
   await Promise.all([settings.load(), ratings.load(), playlists.load(), history.load()])
+  try {
+    await settings.syncBundled(BUNDLED_REPOSITORY, bundledPlugins())
+  } catch (err) {
+    log.error('could not install the bundled plugins:', err)
+  }
 
   const covers = new CoverFinder()
   const registry = new ProviderRegistry((albums, signal) => covers.fill(albums, signal))
   const [version, mediaBase, magnet] = await Promise.all([getVersion(), invoke<string>('media_base'), fixtureMagnet()])
   // A fixture build must never reach archive.org or an indexer: it searches nothing and plays only its own album.
   if (magnet) console.info('[fixture] magnet:', magnet)
+  const plugins = new PhonePlugins({
+    openFrame: openPluginFrame,
+    fetch: platformFetch(),
+    userAgent: navigator.userAgent
+  })
+  const pluginRuntime = plugins.runtime.bind(plugins)
   const rebuildProviders = magnet
     ? () => registry.setProviders([])
-    : () =>
+    : () => {
+        const enabled = settings.enabled()
         registry.setProviders(
-          buildProviders(settings.enabled(), { findRelease: (wanted, signal) => registry.findRelease(wanted, signal) })
+          buildProviders(enabled, {
+            pluginRuntime,
+            findRelease: (wanted, signal) => registry.findRelease(wanted, signal)
+          })
         )
+        plugins.retain(new Set(enabled.flatMap(p => (p.type === 'plugin' ? [`plugin-${p.manifest.id}`] : []))))
+      }
 
   const core = createCoreApi({
     torrents: new PhoneTorrents(invoke, mediaBase),
@@ -87,6 +109,12 @@ export async function createPhoneApi({
     userAgent: `Chomusuke/${version} (https://github.com/notKvS/chomusuke)`
   })
 
+  const { importPlugins, setPluginOptions, testPlugin } = createPluginsApi({
+    settings,
+    rebuildProviders,
+    pluginRuntime
+  })
+
   const updateState: UpdateState = { currentVersion: version, status: { state: 'off' }, selfUpdate: false }
   const noop = async () => {}
 
@@ -94,9 +122,9 @@ export async function createPhoneApi({
     ...core,
     platform: 'android',
     openTorrentFile: async () => NOT_YET,
-    importPlugins: async () => NOT_YET,
-    setPluginOptions: async () => NOT_YET,
-    testPlugin: async () => NOT_YET,
+    importPlugins,
+    setPluginOptions,
+    testPlugin,
     passPluginBotCheck: async () => NOT_YET,
     onStats: listener => {
       const timer = setInterval(() => {
