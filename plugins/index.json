@@ -29,15 +29,15 @@
     "manifestVersion": 1,
     "id": "youtube-music-charts",
     "name": "YouTube Music charts",
-    "description": "The weekly top songs and music videos on YouTube, worldwide or for one country (charts.youtube.com). Plays each one through your plugins.",
-    "version": "1.0.3",
+    "description": "The weekly top 100 and daily top music videos on YouTube, worldwide or for one country (from YouTube Music's charts). Plays each one through your plugins.",
+    "version": "2.0.0",
     "type": "chart",
     "code": "youtube-music-charts.js",
-    "hosts": ["charts.youtube.com"],
+    "hosts": ["music.youtube.com"],
     "layout": "cards",
     "categories": [
-      { "id": "top-songs", "name": "Top songs this week" },
-      { "id": "top-videos", "name": "Top music videos this week" }
+      { "id": "top-videos", "name": "Top 100 music videos (weekly)" },
+      { "id": "daily-videos", "name": "Daily top music videos" }
     ],
     "region": { "option": "country", "worldwide": true },
     "options": {

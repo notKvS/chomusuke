@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { test } from 'node:test'
+import { afterEach, test } from 'node:test'
+import { parseRepository, sanitizeChartEntries } from '../../src/core/plugin-host/manifest.ts'
 import { biggerArtwork, country, FEEDS, feedUrl, parseAppleMusic, parseITunes } from '../src/apple-music-charts.ts'
 import { CATEGORIES, coverArt, parseRecordings, parseReleaseGroups } from '../src/listenbrainz-charts.ts'
 import {
@@ -15,10 +16,12 @@ import {
   FEEDS as SPOTIFY_FEEDS,
   country as spotifyCountry
 } from '../src/spotify-charts.ts'
-import {
+import ytPlugin, {
+  chartFor,
+  chartPlaylists,
   cleanVideoTitle,
-  parseChart,
-  requestBody,
+  playlistEntries,
+  playlistFor,
   CHARTS as YT_CHARTS,
   country as ytCountry
 } from '../src/youtube-music-charts.ts'
@@ -227,66 +230,105 @@ test('Spotify: kworb rows get their cover from oEmbed, served from i.scdn.co', (
 
 // --- YouTube Music ---
 
-test('YouTube Music: categories match the manifest; songs and videos from the analytics response', () => {
+const ytFixture = (name: string) =>
+  JSON.parse(readFileSync(path.join(import.meta.dirname, 'fixtures', 'youtube-music-charts', name), 'utf8'))
+
+test('YouTube Music: categories match the manifest, and old category ids map to a chart', () => {
   assert.deepEqual(
     manifest('youtube-music-charts').categories.map(c => c.id),
     Object.keys(YT_CHARTS)
   )
-  const songs = {
-    contents: {
-      sectionListRenderer: {
-        contents: [
-          {
-            musicAnalyticsSectionRenderer: {
-              content: {
-                trackTypes: [
-                  {
-                    trackViews: [
-                      {
-                        name: 'Dai Dai',
-                        artists: [{ name: 'Shakira' }, { name: 'Burna Boy' }],
-                        thumbnail: { thumbnails: [{ url: 'https://yt3.googleusercontent.com/x=w180-h180-l90-rj' }] }
-                      },
-                      { name: 'No artist', artists: [] }
-                    ]
-                  }
-                ]
-              }
-            }
-          }
-        ]
-      }
-    }
-  }
-  assert.deepEqual(parseChart(songs, YT_CHARTS['top-songs']), [
-    {
-      kind: 'song',
-      title: 'Dai Dai',
-      artist: 'Shakira, Burna Boy',
-      artwork: 'https://yt3.googleusercontent.com/x=w400-h400-l90-rj'
-    }
-  ])
-  const videos = {
-    content: {
-      videos: [
+  assert.equal(chartFor('top-songs'), YT_CHARTS['top-videos'])
+  assert.equal(chartFor('nonsense'), YT_CHARTS['top-videos'])
+  assert.equal(chartFor('daily-videos'), YT_CHARTS['daily-videos'])
+})
+
+test('YouTube Music: finds the chart playlists', () => {
+  const playlists = chartPlaylists(ytFixture('charts-zz.json'))
+  assert.equal(playlists.length, 2)
+  assert.ok(playlists.some(p => p.title.startsWith('Daily Top Music Videos')))
+  assert.ok(playlists.some(p => p.title.startsWith('Top 100 Music Videos')))
+  assert.ok(playlists.every(p => p.browseId.startsWith('VL')))
+  assert.deepEqual(chartPlaylists({ error: { code: 400 } }), [])
+})
+
+test('YouTube Music: reads entries', () => {
+  const entries = playlistEntries(ytFixture('playlist.json'))
+  assert.equal(entries.length, 100)
+  assert.ok(entries[0].title && entries[0].artist)
+  assert.match(entries[0].artwork ?? '', /^https:\/\/i\.ytimg\.com\/vi\/[\w-]{11}\/hqdefault\.jpg$/)
+  const [chart] = parseRepository(
+    JSON.parse(readFileSync(path.join(import.meta.dirname, '..', 'index.json'), 'utf8')).filter(
+      (m: { id: string }) => m.id === 'youtube-music-charts'
+    ),
+    'https://example.org/index.json'
+  )
+  // The same song can sit twice in a chart; the app keeps it once
+  assert.ok(sanitizeChartEntries(entries, chart).length >= 90)
+})
+
+test('YouTube Music: the country is a two-letter code, else worldwide', () => {
+  assert.equal(ytCountry({ country: '' }), 'ZZ')
+  assert.equal(ytCountry({}), 'ZZ')
+  assert.equal(ytCountry({ country: 'in' }), 'IN')
+  assert.equal(ytCountry({ country: ' GB ' }), 'GB')
+  assert.equal(ytCountry({ country: 'india' }), 'ZZ')
+})
+
+test('YouTube Music: a country without the chart gets a clear error', () => {
+  const shelf = (title: string) => ({
+    musicCarouselShelfRenderer: {
+      header: { musicCarouselShelfBasicHeaderRenderer: { title: { runs: [{ text: 'Video charts' }] } } },
+      contents: [
         {
-          videoViews: [
-            { id: 'fcnDmrtj6Sk', title: 'Shakira - Dai Dai (Official Video)', artists: [{ name: 'Shakira' }] },
-            { id: 'bad id!', title: 'Song', artists: [{ name: 'X' }] }
-          ]
+          musicTwoRowItemRenderer: {
+            title: { runs: [{ text: title }] },
+            navigationEndpoint: { browseEndpoint: { browseId: 'VLPL1' } }
+          }
         }
       ]
     }
+  })
+  assert.equal(playlistFor(shelf('Top 100 Music Videos Global'), YT_CHARTS['top-videos'], 'ZZ').browseId, 'VLPL1')
+  assert.throws(
+    () => playlistFor(shelf('Top 100 Music Videos Global'), YT_CHARTS['daily-videos'], 'IN'),
+    /YouTube has no “Daily Top Music Videos” chart for (India|IN)\./
+  )
+})
+
+const realFetch = globalThis.fetch
+afterEach(() => {
+  globalThis.fetch = realFetch
+})
+
+test('YouTube Music: browse asks the charts page for the country, then reads the chart playlist', async () => {
+  const requests: Array<{ url: string; headers: Record<string, string>; body: Record<string, unknown> }> = []
+  globalThis.fetch = (async (url: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body))
+    requests.push({ url, headers: init.headers as Record<string, string>, body })
+    return Response.json(ytFixture(body.browseId === 'FEmusic_charts' ? 'charts-zz.json' : 'playlist.json'))
+  }) as typeof fetch
+  const entries = (await ytPlugin.browse({ category: 'top-songs', options: { country: 'in' } })) as unknown[]
+  assert.equal(entries.length, 100)
+  assert.equal(requests.length, 2)
+  for (const request of requests) {
+    assert.equal(request.url, 'https://music.youtube.com/youtubei/v1/browse?prettyPrint=false')
+    assert.equal(request.headers['X-Plugin-Origin'], 'https://music.youtube.com')
+    assert.equal((request.body.context as { client: { clientName: string } }).client.clientName, 'WEB_REMIX')
   }
-  assert.deepEqual(parseChart(videos, YT_CHARTS['top-videos']), [
-    { kind: 'song', title: 'Dai Dai', artist: 'Shakira', artwork: 'https://i.ytimg.com/vi/fcnDmrtj6Sk/hqdefault.jpg' },
-    { kind: 'song', title: 'Song', artist: 'X', artwork: undefined }
-  ])
-  assert.deepEqual(parseChart({ error: { code: 400 } }, YT_CHARTS['top-songs']), [])
-  const body = JSON.parse(requestBody('VIDEOS', 'in'))
-  assert.match(body.query, /chart_params_country_code=in&chart_params_chart_type=VIDEOS/)
-  assert.equal(ytCountry({ country: 'GB' }), 'gb')
-  assert.equal(ytCountry({}), 'global')
+  assert.deepEqual(requests[0].body.formData, { selectedValues: ['IN'] })
+  assert.equal(requests[1].body.browseId, 'VLPL4fGSI1pDJn5kI81J1fYWK5eZRl1zJ5kM')
+})
+
+test('YouTube Music: an empty chart playlist is reported as a format change', async () => {
+  globalThis.fetch = (async (_url: string, init: RequestInit) =>
+    Response.json(
+      JSON.parse(String(init.body)).browseId === 'FEmusic_charts' ? ytFixture('charts-zz.json') : {}
+    )) as typeof fetch
+  await assert.rejects(
+    ytPlugin.browse({ category: 'top-videos', options: {} }),
+    /YouTube Music charts sent no chart — its format may have changed\./
+  )
 })
 
 test('YouTube Music: video titles lose "(Official Video)", lyric tags, "| extras" and an "Artist - " prefix', () => {
