@@ -17,18 +17,20 @@ export interface StreamableFile {
 /** Finds the file behind a media URL. May take a moment (an http source asks its server for the file's length). */
 export type FileResolver = (
   infoHash: string,
-  fileIndex: number
+  fileIndex: number,
+  /** Which piece of an HLS playlist (0-based); torrents have none */
+  part?: number
 ) => StreamableFile | undefined | Promise<StreamableFile | undefined>
 
 export const FILE_UNAVAILABLE = 502
 
 export interface StreamServer {
-  /** e.g. http://127.0.0.1:51234/media/<token> — append `/<infoHash>/<fileIndex>` */
+  /** e.g. http://127.0.0.1:51234/media/<token> — append `/<infoHash>/<fileIndex>`, or `/<part>` more for an HLS piece */
   baseUrl: string
   close(): Promise<void>
 }
 
-const ROUTE = /^\/media\/([a-f0-9]{64})\/([a-f0-9]{40})\/(\d{1,6})$/
+const ROUTE = /^\/media\/([a-f0-9]{64})\/([a-f0-9]{40})\/(\d{1,6})(?:\/(\d{1,5}))?$/
 
 /** Caps a stream at `limit` bytes; guards against sources that ignore the requested end offset. */
 async function* take(source: AsyncIterable<Uint8Array>, limit: number): AsyncGenerator<Uint8Array> {
@@ -75,10 +77,11 @@ export async function startStreamServer(resolve: FileResolver): Promise<StreamSe
     const match = ROUTE.exec(req.url ?? '')
     if (!match || !timingSafeEqual(Buffer.from(match[1]), tokenBytes)) return sendStatus(res, 404)
 
-    const what = `${match[2]}/${match[3]}`
+    const part = match[4] === undefined ? undefined : Number(match[4])
+    const what = `${match[2]}/${match[3]}${part === undefined ? '' : `/${part}`}`
     let file: StreamableFile | undefined
     try {
-      file = await resolve(match[2], Number(match[3]))
+      file = await resolve(match[2], Number(match[3]), part)
     } catch (err) {
       log.warn(`${what}: couldn't open the file:`, err)
       return sendStatus(res, FILE_UNAVAILABLE)

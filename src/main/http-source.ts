@@ -1,5 +1,6 @@
 import { lookup } from 'node:dns/promises'
 import { Readable } from 'node:stream'
+import { HLS_MIME, type HlsPlaylist, isHlsType, parseHlsPlaylist, pieceMime, rewriteHlsPlaylist } from '../core/hls.ts'
 import { extensionOf, httpAlbum, httpSongInfo, MIME_BY_EXTENSION } from '../core/http-album.ts'
 import { isPrivateHost } from '../core/net.ts'
 import type { HttpPlayable, HttpTrack } from '../core/providers/types.ts'
@@ -16,6 +17,8 @@ const MAX_REDIRECTS = 5
 const PROBE_TTL_MS = 10 * 60_000
 /** Waiting for the server to start answering; the body itself can take as long as the song plays. */
 const HEADERS_TIMEOUT_MS = 20_000
+/** A playlist bigger than this is refused while it is still being read. */
+const MAX_PLAYLIST_BYTES = 1_048_576
 
 export interface HttpSourceOptions {
   /** Tests only: allow plain http and private addresses, and skip the DNS check. */
@@ -33,9 +36,26 @@ interface Probe {
   rangeable: boolean
 }
 
+/** An HLS playlist as fetched and parsed; pieces are proxied like audio files, each with an Entry of its own. */
+interface Playlist {
+  at: number
+  playlist: HlsPlaylist
+  /** Piece 0 is the EXT-X-MAP (the init segment), whatever its file extension says */
+  mapFirst: boolean
+  text: Buffer
+  pieces: Map<number, Entry>
+}
+
 interface Entry {
   track: HttpTrack
   probe?: Probe
+  /** The type to serve instead of the upstream's (HLS pieces) */
+  mime?: string
+  /** The upstream answers with an HLS playlist rather than audio */
+  hls?: boolean
+  playlist?: Playlist
+  /** Learns a stale link again before a read is retried (HLS pieces: from the playlist) */
+  refresh?: () => Promise<void>
 }
 
 /**
@@ -78,15 +98,84 @@ export class HttpSource {
     return loaded && httpSongInfo(loaded.album, loaded.origin, key)
   }
 
-  /** The stream server's lookup for a media URL of an http album. */
-  async resolveFile(infoHash: string, fileIndex: number): Promise<StreamableFile | undefined> {
+  /**
+   * The stream server's lookup for a media URL of an http album. An HLS track is served as its rewritten playlist, and
+   * `part` asks for one of the playlist's pieces.
+   */
+  async resolveFile(infoHash: string, fileIndex: number, part?: number): Promise<StreamableFile | undefined> {
     const entry = this.albums.get(infoHash)?.entries[fileIndex]
     if (!entry) return undefined
-    const probe = await this.probe(entry, `${infoHash}/${fileIndex}`)
+    const what = `${infoHash}/${fileIndex}${part === undefined ? '' : `/${part}`}`
+    if (entry.track.mime !== HLS_MIME && !entry.hls) {
+      if (part !== undefined) return undefined
+      const probe = await this.probe(entry, what)
+      if (!entry.hls) return this.fileOf(entry, what, probe)
+    }
+    const playlist = await this.playlistOf(entry, infoHash, fileIndex)
+    if (part === undefined) {
+      return {
+        length: playlist.text.length,
+        mime: HLS_MIME,
+        createReadStream: (start, end) => Readable.from([playlist.text.subarray(start, end + 1)])
+      }
+    }
+    const url = playlist.playlist.pieces[part]
+    if (url === undefined) return undefined
+    let piece = playlist.pieces.get(part)
+    if (!piece) {
+      const created: Entry = {
+        track: { title: entry.track.title, url, headers: entry.track.headers },
+        mime: part === 0 && playlist.mapFirst ? 'audio/mp4' : pieceMime(url),
+        refresh: async () => {
+          const fresh = await this.playlistOf(entry, infoHash, fileIndex, true)
+          created.track = { ...created.track, url: fresh.playlist.pieces[part] ?? url }
+        }
+      }
+      piece = created
+      playlist.pieces.set(part, piece)
+    }
+    return this.fileOf(piece, what, await this.probe(piece, what))
+  }
+
+  private fileOf(entry: Entry, what: string, probe: Probe): StreamableFile {
     return {
       length: probe.length,
       mime: probe.mime,
-      createReadStream: (start, end) => Readable.from(this.read(entry, `${infoHash}/${fileIndex}`, start, end))
+      createReadStream: (start, end) => Readable.from(this.read(entry, what, start, end))
+    }
+  }
+
+  /** Tests only: puts a playlist in place as if the track's URL had served it. */
+  seedPlaylist(infoHash: string, fileIndex: number, text: string, playlistUrl: string): void {
+    const entry = this.albums.get(infoHash)?.entries[fileIndex]
+    if (entry) entry.playlist = this.cachePlaylist(text, playlistUrl, `${this.mediaBaseUrl}/${infoHash}/${fileIndex}`)
+  }
+
+  /** The track's playlist: the cached one while it is fresh, otherwise (or when `force`d) fetched again. */
+  private async playlistOf(entry: Entry, infoHash: string, fileIndex: number, force = false): Promise<Playlist> {
+    if (!force && entry.playlist && Date.now() - entry.playlist.at < PROBE_TTL_MS) return entry.playlist
+    const { res, url } = await this.request(entry.track.url, entry.track.headers, undefined)
+    let text: string
+    try {
+      if (!res.ok) throw new SourceError(`The source didn’t give the stream (HTTP ${res.status}).`)
+      text = await this.readPlaylist(res)
+    } finally {
+      await res.body?.cancel().catch(() => {})
+    }
+    entry.playlist = this.cachePlaylist(text, url, `${this.mediaBaseUrl}/${infoHash}/${fileIndex}`)
+    log.debug(`${infoHash}/${fileIndex}: playlist of ${entry.playlist.playlist.pieces.length} piece(s)`)
+    return entry.playlist
+  }
+
+  /** Parses a playlist and rewrites its pieces to `${served}/<n>` on the stream server. */
+  private cachePlaylist(text: string, playlistUrl: string, served: string): Playlist {
+    const playlist = parseHlsPlaylist(text, playlistUrl)
+    return {
+      at: Date.now(),
+      playlist,
+      mapFirst: playlist.lines.some(line => line.trim().startsWith('#EXT-X-MAP:')),
+      text: Buffer.from(rewriteHlsPlaylist(playlist, n => `${served}/${n}`)),
+      pieces: new Map()
     }
   }
 
@@ -99,6 +188,10 @@ export class HttpSource {
       if (!res.ok) {
         throw new SourceError(`The source didn’t give the audio (HTTP ${res.status}).`)
       }
+      if (!entry.mime && (await this.isPlaylist(res))) {
+        entry.hls = true
+        return { at: Date.now(), url, length: 0, mime: HLS_MIME, rangeable: false }
+      }
       const rangeable = res.status === 206
       let length: number
       if (rangeable) {
@@ -110,13 +203,46 @@ export class HttpSource {
       if (!Number.isFinite(length) || length <= 0) {
         throw new SourceError('That source can’t be streamed: the server doesn’t say how long the file is.')
       }
-      const probe: Probe = { at: Date.now(), url, length, mime: this.mimeOf(track, res), rangeable }
+      const probe: Probe = { at: Date.now(), url, length, mime: entry.mime ?? this.mimeOf(track, res), rangeable }
       entry.probe = probe
       log.debug(`${what}: ${length} bytes, ${probe.mime}${rangeable ? '' : ', no Range support'}`)
       return probe
     } finally {
       await res.body?.cancel().catch(() => {})
     }
+  }
+
+  /** Whether the answer is an HLS playlist: it says so, or it is a plain 200 whose body starts like one. */
+  private async isPlaylist(res: Response): Promise<boolean> {
+    const type = res.headers.get('content-type')
+    if (isHlsType(type)) return true
+    if (res.status !== 200 || !res.body || /^(audio|image)\//i.test(type ?? '')) return false
+    const reader = res.body.getReader()
+    let head = ''
+    try {
+      while (head.length < 7) {
+        const { done, value } = await reader.read()
+        if (done) break
+        head += Buffer.from(value).toString('latin1')
+      }
+    } finally {
+      await reader.cancel().catch(() => {})
+    }
+    return head.startsWith('#EXTM3U')
+  }
+
+  /** The playlist text; a body over the cap is refused as it comes in, before it is all in memory. */
+  private async readPlaylist(res: Response): Promise<string> {
+    const tooBig = new SourceError('That stream playlist is too big.')
+    if (Number(res.headers.get('content-length')) > MAX_PLAYLIST_BYTES) throw tooBig
+    const chunks: Uint8Array[] = []
+    let total = 0
+    for await (const chunk of (res.body ?? []) as AsyncIterable<Uint8Array>) {
+      total += chunk.length
+      if (total > MAX_PLAYLIST_BYTES) throw tooBig
+      chunks.push(chunk)
+    }
+    return Buffer.concat(chunks).toString('utf8')
   }
 
   private mimeOf(track: HttpTrack, res: Response): string {
@@ -145,6 +271,7 @@ export class HttpSource {
       log.warn(`${what}: the upstream answered ${res.status}; looking the file up again`)
       await res.body?.cancel().catch(() => {})
       entry.probe = undefined
+      await entry.refresh?.()
       yield* this.read(entry, what, start, end, true)
       return
     }

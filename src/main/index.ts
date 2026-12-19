@@ -336,8 +336,10 @@ app.whenReady().then(async () => {
 
   let torrents: TorrentEngine | null = null
   let httpSource: HttpSource | null = null
-  streamServer = await startStreamServer(
-    (infoHash, fileIndex) => torrents?.resolveFile(infoHash, fileIndex) ?? httpSource?.resolveFile(infoHash, fileIndex)
+  streamServer = await startStreamServer((infoHash, fileIndex, part) =>
+    part === undefined
+      ? (torrents?.resolveFile(infoHash, fileIndex) ?? httpSource?.resolveFile(infoHash, fileIndex))
+      : httpSource?.resolveFile(infoHash, fileIndex, part)
   )
   torrents = engine = new TorrentEngine(cacheDir, streamServer.baseUrl, library.dataDir)
   httpSource = new HttpSource(streamServer.baseUrl)
