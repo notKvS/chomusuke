@@ -12,7 +12,7 @@ import {
   sanitizeStreamResults
 } from '../../src/core/plugin-host/manifest.ts'
 import jiosaavn, { decodeEntities, decryptMediaUrl, withBitrate } from '../src/jiosaavn.ts'
-import soundcloud, { bundleUrls, findClientId, progressiveOf } from '../src/soundcloud.ts'
+import soundcloud, { bundleUrls, findClientId, playableOf, toResult } from '../src/soundcloud.ts'
 
 const manifests = parseRepository(
   JSON.parse(readFileSync(path.join(import.meta.dirname, '..', 'index.json'), 'utf8')),
@@ -132,8 +132,19 @@ test('SoundCloud: finds the client id in a page or script, and the scripts in th
     'https://a-v2.sndcdn.com/assets/0-aaa.js',
     'https://a-v2.sndcdn.com/assets/1-bbb.js'
   ])
-  assert.equal(progressiveOf(TRACK), progressive)
-  assert.equal(progressiveOf({ media: { transcodings: [hls, { ...progressive, snipped: true }] } }), undefined)
+  assert.equal(playableOf(TRACK), progressive)
+  assert.equal(playableOf({ media: { transcodings: [hls, { ...progressive, snipped: true }] } }), hls)
+  assert.equal(
+    playableOf({
+      media: {
+        transcodings: [
+          { ...hls, snipped: true },
+          { ...progressive, snipped: true }
+        ]
+      }
+    }),
+    undefined
+  )
 })
 
 test('SoundCloud: search offers full tracks that come as one file, and open resolves the file address', async () => {
@@ -149,7 +160,7 @@ test('SoundCloud: search offers full tracks that come as one file, and open reso
           collection: [
             TRACK,
             { ...TRACK, id: 2, title: 'Preview only', policy: 'SNIP' },
-            { ...TRACK, id: 3, title: 'Stream only', media: { transcodings: [hls] } }
+            { ...TRACK, id: 3, title: 'Preview stream', media: { transcodings: [{ ...hls, snipped: true }] } }
           ]
         }
       }
@@ -173,6 +184,70 @@ test('SoundCloud: search offers full tracks that come as one file, and open reso
   assert.ok(asked?.includes('track_authorization=auth%2Ftoken%3D'))
   assert.equal(opened.tracks[0].url, 'https://cf-media.sndcdn.com/xyz.mp3?Policy=abc')
   assert.equal(opened.tracks[0].duration, 187.5)
+  assert.equal(opened.tracks[0].format, 'MP3')
+})
+
+// What SoundCloud answered on 2026-12-19: full tracks (policy ALLOW) come only as HLS; the one file is the preview.
+const mp4Hls = (preset: string) => ({
+  url: `https://api-v2.soundcloud.com/media/soundcloud:tracks:9/${preset}/stream/hls`,
+  preset,
+  snipped: false,
+  format: { protocol: 'hls', mime_type: 'audio/mp4; codecs="mp4a.40.2"' }
+})
+const aac96 = mp4Hls('aac_96k')
+const aac160 = mp4Hls('aac_160k')
+const abr = { ...hls, preset: 'abr_sq', snipped: false, format: { protocol: 'hls', mime_type: 'audio/mpegurl' } }
+const ALLOW_TRACK = { ...TRACK, id: 9, media: { transcodings: [aac96, abr, aac160] } }
+const SNIP_TRACK = {
+  ...TRACK,
+  id: 10,
+  policy: 'SNIP',
+  media: { transcodings: [{ ...progressive, preset: 'mp3_1_0', snipped: true }] }
+}
+
+test('SoundCloud: keeps full HLS tracks and leaves previews out', () => {
+  assert.equal(toResult(ALLOW_TRACK)?.id, '9')
+  assert.equal(toResult(SNIP_TRACK), undefined)
+})
+
+test('SoundCloud: prefers a plain file, then 160k AAC, then 96k AAC, then any other full HLS', () => {
+  assert.equal(playableOf(ALLOW_TRACK)?.preset, 'aac_160k')
+  assert.equal(playableOf({ media: { transcodings: [abr, aac96] } })?.preset, 'aac_96k')
+  assert.equal(playableOf({ media: { transcodings: [abr] } })?.preset, 'abr_sq')
+  assert.equal(playableOf({ media: { transcodings: [aac160, progressive] } }), progressive)
+  assert.equal(
+    playableOf({
+      media: { transcodings: [{ ...aac160, format: { protocol: 'hls', mime_type: 'audio/mp4; encrypted' } }] }
+    }),
+    undefined
+  )
+})
+
+test('SoundCloud: open returns the HLS playlist the transcoding points to', async () => {
+  const playlist = 'https://playback.media-streaming.soundcloud.cloud/x/aac_160k/y/playlist.m3u?Policy=abc'
+  stubFetch([
+    [/^https:\/\/soundcloud\.com\/$/, { text: `x={client_id:"${CLIENT_ID}"}` }],
+    [/\/tracks\/9\?/, { json: ALLOW_TRACK }],
+    [/aac_160k\/stream\/hls/, { json: { url: playlist } }]
+  ])
+  const opened = sanitizeStreamAlbum(await soundcloud.open({ id: '9', options: {} }), manifestOf('soundcloud'))
+  assert.equal(opened.tracks.length, 1)
+  assert.equal(opened.tracks[0].url, playlist)
+  assert.equal(opened.tracks[0].mime, 'application/vnd.apple.mpegurl')
+  assert.equal(opened.tracks[0].format, 'AAC')
+  assert.equal(opened.tracks[0].duration, 187.5)
+})
+
+test('SoundCloud: an MP3 HLS track is labelled MP3', async () => {
+  const playlist = 'https://playback.media-streaming.soundcloud.cloud/x/mp3_1_0/y/playlist.m3u'
+  const mp3Hls = { ...hls, preset: 'mp3_1_0', snipped: false }
+  stubFetch([
+    [/^https:\/\/soundcloud\.com\/$/, { text: `x={client_id:"${CLIENT_ID}"}` }],
+    [/\/tracks\/9\?/, { json: { ...ALLOW_TRACK, media: { transcodings: [mp3Hls] } } }],
+    [/media\/x\/hls/, { json: { url: playlist } }]
+  ])
+  const opened = sanitizeStreamAlbum(await soundcloud.open({ id: '9', options: {} }), manifestOf('soundcloud'))
+  assert.equal(opened.tracks[0].mime, 'application/vnd.apple.mpegurl')
   assert.equal(opened.tracks[0].format, 'MP3')
 })
 

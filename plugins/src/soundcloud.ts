@@ -1,6 +1,7 @@
 // SoundCloud: tracks from independent artists and labels. The website's own API needs a public "client id" that
-// its pages carry in their scripts; the plugin reads it from there. Only tracks that come as a plain file
-// (progressive mp3/aac) are offered: those can be seeked. HLS-only tracks are left out.
+// its pages carry in their scripts; the plugin reads it from there. Full-length tracks now come as HLS (the one
+// plain file left is a 30-second preview), so the app plays the HLS playlist; a full plain file is still preferred
+// when a track has one. Previews are left out.
 import type { Paged, StreamAlbum, StreamPlugin, StreamResult } from './sdk'
 
 const SITE = 'https://soundcloud.com/'
@@ -40,16 +41,28 @@ export const findClientId = (text: string): string | undefined =>
 export const bundleUrls = (html: string): string[] =>
   [...html.matchAll(/src="(https:\/\/a-v2\.sndcdn\.com\/assets\/[^"]+\.js)"/g)].map(match => match[1])
 
-/** A transcoding that is one file: not a preview, not HLS, not encrypted. */
-export const progressiveOf = (track: ScTrack): Transcoding | undefined =>
-  track.media?.transcodings?.find(
-    t => t.url && !t.snipped && t.format?.protocol === 'progressive' && !/encrypted/i.test(t.format.mime_type ?? '')
+const HLS_MIME = 'application/vnd.apple.mpegurl'
+const isFull = (t: Transcoding): boolean => !!t.url && !t.snipped && !/encrypted/i.test(t.format?.mime_type ?? '')
+
+/**
+ * The transcoding to play: a full plain file if there is one, else HLS, best quality first (160k AAC, 96k AAC, any
+ * other). Previews (`snipped`) and encrypted ones are never picked.
+ */
+export function playableOf(track: ScTrack): Transcoding | undefined {
+  const full = (track.media?.transcodings ?? []).filter(isFull)
+  const hls = full.filter(t => t.format?.protocol === 'hls')
+  return (
+    full.find(t => t.format?.protocol === 'progressive') ??
+    hls.find(t => t.preset?.startsWith('aac_160k')) ??
+    hls.find(t => t.preset?.startsWith('aac_96k')) ??
+    hls[0]
   )
+}
 
 /** Full-length tracks that SoundCloud lets us play, as results. Previews (`SNIP`) and blocked tracks are left out. */
 export function toResult(track: ScTrack): StreamResult | undefined {
   if (!track.id || !track.title || track.streamable === false) return undefined
-  if (track.policy === 'BLOCK' || track.policy === 'SNIP' || !progressiveOf(track)) return undefined
+  if (track.policy === 'BLOCK' || track.policy === 'SNIP' || !playableOf(track)) return undefined
   const date = track.release_date ?? track.created_at
   return {
     id: String(track.id),
@@ -128,7 +141,7 @@ export default {
 
   async open({ id }): Promise<StreamAlbum> {
     const track = await api<ScTrack>(`/tracks/${encodeURIComponent(id)}`)
-    const transcoding = progressiveOf(track)
+    const transcoding = playableOf(track)
     if (!track.title || !transcoding?.url) throw new Error('That track can’t be played from SoundCloud.')
     if (track.policy === 'BLOCK' || track.policy === 'SNIP')
       throw new Error('SoundCloud only allows a preview of that track.')
@@ -138,6 +151,7 @@ export default {
     const located = await api<{ url?: string }>(`${new URL(transcoding.url).pathname}${auth}`)
     if (!located.url) throw new Error('SoundCloud didn’t give an address for that track.')
     const artist = track.publisher_metadata?.artist ?? track.user?.username
+    const isHls = transcoding.format?.protocol === 'hls'
     return {
       title: track.title,
       artist,
@@ -148,8 +162,9 @@ export default {
           artist,
           url: located.url,
           duration: track.duration ? track.duration / 1000 : undefined,
-          mime: transcoding.format?.mime_type?.split(';')[0],
-          format: transcoding.format?.mime_type?.includes('mpeg') ? 'MP3' : 'AAC'
+          mime: isHls ? HLS_MIME : transcoding.format?.mime_type?.split(';')[0],
+          // `audio/mpegurl` is the adaptive HLS list, whose pieces are AAC; only plain `audio/mpeg` is MP3.
+          format: /audio\/mpeg(?!url)/.test(transcoding.format?.mime_type ?? '') ? 'MP3' : 'AAC'
         }
       ]
     }
