@@ -73,7 +73,7 @@ export class NativeAudio extends EventTarget {
   preload: '' | 'none' | 'metadata' | 'auto' = 'auto'
   readonly #invoke: Invoke
   #src = ''
-  #meta: { title: string; artist?: string } | undefined
+  #meta: { title: string; artist?: string; hls?: boolean } | undefined
   #paused = true
   #playing = false
   #buffering = false
@@ -96,8 +96,8 @@ export class NativeAudio extends EventTarget {
     player.listen(state => this.#onState(state))
   }
 
-  /** Media3 shows the title and artist on the lock screen and notification. */
-  describe(meta: { title: string; artist?: string }): void {
+  /** Media3 shows the title and artist on the lock screen and notification; `hls` tells it the URL is a playlist. */
+  describe(meta: { title: string; artist?: string; hls?: boolean }): void {
     this.#meta = meta
   }
 
@@ -119,7 +119,7 @@ export class NativeAudio extends EventTarget {
     this.#error = null
     this.#canEnd = false
     this.#ended = false
-    const track = { url, title: this.#meta?.title, artist: this.#meta?.artist }
+    const track = { url, title: this.#meta?.title, artist: this.#meta?.artist, hls: this.#meta?.hls === true }
     void this.#send('plugin:player|set_queue', { tracks: [track], start: 0 })
   }
 

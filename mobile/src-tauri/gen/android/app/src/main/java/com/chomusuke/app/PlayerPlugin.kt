@@ -7,6 +7,7 @@ import androidx.core.content.ContextCompat
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -23,6 +24,8 @@ class Track {
   lateinit var url: String
   var title: String? = null
   var artist: String? = null
+  /** The url is an HLS playlist; ExoPlayer can't tell from the loopback url. */
+  var hls: Boolean = false
 }
 
 @InvokeArg
@@ -93,7 +96,9 @@ class PlayerPlugin(private val activity: Activity) : Plugin(activity) {
     val args = invoke.parseArgs(QueueArgs::class.java)
     val items = args.tracks.map { track ->
       val metadata = MediaMetadata.Builder().setTitle(track.title).setArtist(track.artist).build()
-      MediaItem.Builder().setUri(track.url).setMediaMetadata(metadata).build()
+      val item = MediaItem.Builder().setUri(track.url).setMediaMetadata(metadata)
+      if (track.hls) item.setMimeType(MimeTypes.APPLICATION_M3U8)
+      item.build()
     }
     withPlayer(invoke) { player ->
       player.setMediaItems(items, args.start, 0)

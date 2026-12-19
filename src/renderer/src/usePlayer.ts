@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Album, Track } from '../../shared/types'
+import { attachSource } from './hls-fallback'
 import { log } from './log'
 import { createPlaybackClock } from './playbackTime'
 
@@ -34,6 +35,8 @@ export interface TrackDescription {
   artist?: string
   album?: string
   artworkUrl?: string
+  /** The track's url is an HLS playlist (the phone's player can't tell from the URL) */
+  hls?: boolean
 }
 
 /** The part of an <audio> element the player drives; the phone plays through a native player behind the same shape. */
@@ -101,6 +104,7 @@ export function usePlayer(
   // Event handlers need the latest queue without re-subscribing.
   const queueRef = useRef<{ album: Album | null; index: number }>({ album: null, index: -1 })
   const lastDataAt = useRef(0)
+  const detachSource = useRef(() => {})
   const onErrorRef = useRef(onError)
   const skipRef = useRef(shouldSkip)
   const edgeRef = useRef(onEdge)
@@ -135,8 +139,15 @@ export function usePlayer(
       log.info(`playing “${track.title}” (${track.id}) from “${album.title}”`)
       patch({ album, index, duration: 0, isBuffering: true })
       time.set({ currentTime: 0, bufferedEnd: 0 })
-      audio.describe?.({ title: track.title, artist: track.artist, album: album.title, artworkUrl: album.coverUrl })
-      audio.src = track.url
+      audio.describe?.({
+        title: track.title,
+        artist: track.artist,
+        album: album.title,
+        artworkUrl: album.coverUrl,
+        hls: track.hls === true
+      })
+      detachSource.current()
+      detachSource.current = attachSource(audio, track.url, track.hls === true)
       audio.play().catch((err: unknown) => {
         // Switching tracks quickly aborts the previous play() — that's expected.
         if (err instanceof DOMException && err.name === 'AbortError') return
@@ -275,7 +286,13 @@ export function usePlayer(
     })
   }, [track, state.album])
 
-  useEffect(() => () => audio.pause(), [audio])
+  useEffect(
+    () => () => {
+      audio.pause()
+      detachSource.current()
+    },
+    [audio]
+  )
 
   return { audio, state, time, track, durations, playAt, toggle, next, prev, seek, setVolume, toggleMute }
 }
