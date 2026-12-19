@@ -64,4 +64,12 @@ first time. On Android, open the APK and allow your browser or file manager to i
 ## 🏗️ How it works
 
 How Chomusuke is built, and how to develop and release it, is on the wiki:
-**[Architecture](https://github.com/notKvS/chomusuke/wiki/Architecture)**.
+**[Architecture](https://github.com/notKvS/chomusuke/wiki/Architecture)**. Want to help? See
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+## 📜 License
+
+[GNU AGPL v3.0](LICENSE), with one [additional term](NOTICE). You're free to use, change and share Chomusuke, but
+anything built on its code must stay open source under the same license (also when it's run as an online service),
+and must credit *"Based on Chomusuke by notKvS"* with a link back to this repository. If Chomusuke inspired your
+project without any of its code, a mention is appreciated too.
