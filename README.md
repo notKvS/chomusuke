@@ -43,7 +43,7 @@ from torrents 🎶
 - 📦 **Backup** — move your ratings, saved albums, playlists and look to another computer.
 - 🔄 **Updates** — Chomusuke tells you when a new version is out.
 
-On Android, plugins (and so the Explore charts), sharing, Discord status, backup and updates aren't there yet: they're
+On Android, sharing, Discord status, backup, updates and passing a site's bot check aren't there yet: they're
 desktop-only for now.
 
 ## ⬇️ Download

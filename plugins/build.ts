@@ -1,5 +1,5 @@
 // Bundles every plugin in plugins/src/*.ts into one standalone ES module each, in plugins/dist/.
-// The app embeds these (src/main/plugin-host/defaults.ts); third-party repositories publish the same kind of file.
+// The app embeds these (src/core/plugin-host/bundled.ts); third-party repositories publish the same kind of file.
 // Run with: npm run build:plugins
 import { readdirSync } from 'node:fs'
 import path from 'node:path'
