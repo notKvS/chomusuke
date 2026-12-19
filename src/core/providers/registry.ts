@@ -120,7 +120,7 @@ export class ProviderRegistry {
   }
 
   /** The Explore page: the enabled charts with their categories, and whether a provider is on to play them. */
-  explore(): ExploreOverview {
+  explore(): Omit<ExploreOverview, 'deviceCountry'> {
     return {
       charts: this.chartProviders()
         .filter(p => p.browse && p.categories?.length)

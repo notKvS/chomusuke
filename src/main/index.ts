@@ -228,7 +228,8 @@ function registerIpc(
     rebuildProviders,
     touchAlbum: infoHash => library.touch(infoHash),
     // LRCLIB asks apps to say who they are.
-    userAgent: `Chomusuke/${app.getVersion()} (https://github.com/notKvS/chomusuke)`
+    userAgent: `Chomusuke/${app.getVersion()} (https://github.com/notKvS/chomusuke)`,
+    deviceCountry: app.getLocaleCountryCode().toLowerCase()
   })
   const deps: IpcDeps = {
     assertTrustedSender: trustedSenderGuard(() => mainWindow),

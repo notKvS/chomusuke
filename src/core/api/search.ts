@@ -16,9 +16,9 @@ const validQuery = (raw: unknown): raw is string =>
 
 /** Searching every enabled source, opening a result, and browsing sources by category on Explore. */
 export function createSearchApi(
-  deps: Pick<CoreApiDeps, 'registry' | 'torrents' | 'httpSource' | 'touchAlbum'>
+  deps: Pick<CoreApiDeps, 'registry' | 'torrents' | 'httpSource' | 'touchAlbum' | 'deviceCountry'>
 ): Pick<CoreApi, 'search' | 'searchShelf' | 'searchMore' | 'openResult' | 'exploreSources' | 'browse'> {
-  const { registry, touchAlbum } = deps
+  const { registry, touchAlbum, deviceCountry } = deps
   let activeSearch: AbortController | null = null
 
   return {
@@ -64,7 +64,7 @@ export function createSearchApi(
       return result.ok && startKey ? { ...result, startKey } : result
     },
 
-    exploreSources: async (): Promise<ExploreOverview> => registry.explore(),
+    exploreSources: async (): Promise<ExploreOverview> => ({ ...registry.explore(), deviceCountry }),
 
     browse: async (
       sourceId: unknown,

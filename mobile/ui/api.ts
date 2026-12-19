@@ -14,6 +14,7 @@ import { ProviderRegistry } from '../../src/core/providers/registry.ts'
 import { ProviderSettingsStore, type SecretBox } from '../../src/core/providers/settings.ts'
 import { RatingsStore } from '../../src/core/ratings.ts'
 import { createSimilarSongs } from '../../src/core/similar.ts'
+import { regionOf } from '../../src/renderer/src/components/explore-choice.ts'
 import type { ChomusukeApi, LibraryView, TorrentStats, UpdateState } from '../../src/shared/types.ts'
 import { PhoneHttpSource } from './http-albums.ts'
 import { openPluginFrame } from './plugins/frame.ts'
@@ -114,7 +115,8 @@ export async function createPhoneApi({
     rebuildProviders,
     touchAlbum: async () => {},
     // LRCLIB asks apps to say who they are.
-    userAgent: `Chomusuke/${version} (https://github.com/notKvS/chomusuke)`
+    userAgent: `Chomusuke/${version} (https://github.com/notKvS/chomusuke)`,
+    deviceCountry: regionOf(navigator.language)
   })
 
   const { importPlugins, setPluginOptions, testPlugin } = createPluginsApi({

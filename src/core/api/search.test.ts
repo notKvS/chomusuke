@@ -4,11 +4,12 @@ import type { ProviderRegistry } from '../providers/registry.ts'
 import type { CoreApiDeps } from './deps.ts'
 import { createSearchApi } from './search.ts'
 
-const searchApi = (registry: Partial<ProviderRegistry>) =>
+const searchApi = (registry: Partial<ProviderRegistry>, deviceCountry = '') =>
   createSearchApi({
     registry: registry as ProviderRegistry,
     torrents: {} as CoreApiDeps['torrents'],
-    touchAlbum: async () => {}
+    touchAlbum: async () => {},
+    deviceCountry
   })
 
 test('a new search cancels the previous one', async () => {
@@ -31,4 +32,9 @@ test('empty query is refused', async () => {
     search: () => assert.fail('an empty query must not reach the providers')
   })
   assert.deepEqual(await api.search('   '), { ok: false, error: 'Type a song, album or artist to search for.' })
+})
+
+test('exploreSources includes deviceCountry', async () => {
+  const api = searchApi({ explore: () => ({ charts: [], canPlay: true }) }, 'in')
+  assert.equal((await api.exploreSources()).deviceCountry, 'in')
 })

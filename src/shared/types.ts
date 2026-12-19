@@ -305,6 +305,8 @@ export interface ChartRegion {
 export interface ExploreOverview {
   charts: ExploreSource[]
   canPlay: boolean
+  /** The device's two-letter country, lower case ("" when unknown): where charts start by default. */
+  deviceCountry: string
 }
 
 export type BrowseResponse = { ok: true; section: ProviderSection } | { ok: false; error: string }

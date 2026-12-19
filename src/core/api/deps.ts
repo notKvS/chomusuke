@@ -45,6 +45,8 @@ export interface CoreApiDeps {
   /** An opened album counts as played (desktop library eviction); no-op on the phone. */
   touchAlbum(infoHash: string): Promise<void>
   userAgent: string
+  /** The device's two-letter country, lower case; "" when unknown. */
+  deviceCountry: string
 }
 
 export type CoreApi = Pick<
