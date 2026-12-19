@@ -1,75 +1,46 @@
-import type { Playlist } from '../../shared/types.ts'
-import { logger } from '../log.ts'
-import { PlaylistError } from '../playlists.ts'
-import { isInfoHash } from '../seeding.ts'
 import type { IpcDeps } from './deps.ts'
 import { handle } from './guard.ts'
 
-const log = logger('playlists')
-
 /** User playlists. */
 export function register(deps: IpcDeps): void {
-  const { assertTrustedSender, torrents, playlists } = deps
-  // Playlists: every handler answers with the full list, so the UI always shows what's saved.
-  const playlistCall = (work: () => Promise<unknown>) => async (): Promise<Playlist[]> => {
-    try {
-      await work()
-    } catch (err) {
-      if (!(err instanceof PlaylistError)) log.error(err)
-    }
-    return playlists.list()
-  }
-
-  handle('playlists:list', (event): Playlist[] => {
+  const { assertTrustedSender, api } = deps
+  handle('playlists:list', event => {
     assertTrustedSender(event)
-    return playlists.list()
+    return api.getPlaylists()
   })
 
-  handle('playlists:create', async (event, name: unknown) => {
+  handle('playlists:create', (event, name) => {
     assertTrustedSender(event)
-    try {
-      const playlist = await playlists.create(name)
-      return { playlists: playlists.list(), id: playlist.id }
-    } catch (err) {
-      return { playlists: playlists.list(), error: err instanceof PlaylistError ? err.message : 'Couldn’t create it.' }
-    }
+    return api.createPlaylist(name)
   })
 
-  handle('playlists:rename', (event, id: unknown, name: unknown) => {
+  handle('playlists:rename', (event, id, name) => {
     assertTrustedSender(event)
-    return playlistCall(() => playlists.rename(id, name))()
+    return api.renamePlaylist(id, name)
   })
 
-  handle('playlists:delete', (event, id: unknown) => {
+  handle('playlists:delete', (event, id) => {
     assertTrustedSender(event)
-    return playlistCall(() => playlists.remove(id))()
+    return api.deletePlaylist(id)
   })
 
-  handle('playlists:add', (event, id: unknown, infoHash: unknown, key: unknown) => {
+  handle('playlists:add', (event, id, infoHash, key) => {
     assertTrustedSender(event)
-    return playlistCall(async () => {
-      // Song details come from the loaded torrent, not from the UI.
-      const info =
-        isInfoHash(infoHash) && typeof key === 'string'
-          ? (torrents.songInfo(infoHash, key) ?? deps.httpSource.songInfo(infoHash, key))
-          : undefined
-      if (info) await playlists.add(id, [info])
-    })()
+    return api.addToPlaylist(id, infoHash, key)
   })
 
-  handle('playlists:add-songs', (event, id: unknown, songs: unknown) => {
+  handle('playlists:add-songs', (event, id, songs) => {
     assertTrustedSender(event)
-    // Known songs (from the liked list or another playlist); re-validated like a backup entry.
-    return playlistCall(() => playlists.add(id, Array.isArray(songs) ? songs.slice(0, 5000) : []))()
+    return api.addSongsToPlaylist(id, songs)
   })
 
-  handle('playlists:remove', (event, id: unknown, songId: unknown) => {
+  handle('playlists:remove', (event, id, songId) => {
     assertTrustedSender(event)
-    return playlistCall(() => playlists.removeSong(id, songId))()
+    return api.removeFromPlaylist(id, songId)
   })
 
-  handle('playlists:move', (event, id: unknown, from: unknown, to: unknown) => {
+  handle('playlists:move', (event, id, from, to) => {
     assertTrustedSender(event)
-    return playlistCall(() => playlists.move(id, from, to))()
+    return api.moveInPlaylist(id, from, to)
   })
 }

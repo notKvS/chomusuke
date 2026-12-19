@@ -10,7 +10,7 @@ import {
   parseRepository,
   sanitizeStreamAlbum,
   sanitizeStreamResults
-} from '../../src/main/plugin-host/manifest.ts'
+} from '../../src/core/plugin-host/manifest.ts'
 import jiosaavn, { decodeEntities, decryptMediaUrl, withBitrate } from '../src/jiosaavn.ts'
 import soundcloud, { bundleUrls, findClientId, progressiveOf } from '../src/soundcloud.ts'
 

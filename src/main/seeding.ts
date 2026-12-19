@@ -1,8 +1,9 @@
 import type { Dirent } from 'node:fs'
 import { cp, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { readJsonFile, writeJsonFile } from '../core/json-file.ts'
+import { isInfoHash } from '../core/song-ref.ts'
 import type { SharingSettings } from '../shared/types.ts'
-import { readJsonFile, writeJsonFile } from './json-file.ts'
 
 /**
  * Music this app keeps on disk and seeds, so listeners share with each other. Two kinds of album:
@@ -43,7 +44,6 @@ export const UPLOAD_LIMITS = [0, 64, 128, 256, 512, 1024, 2048, 5120]
 /** Space for streamed music offered in the UI, GB. */
 export const STREAM_CACHE_SIZES = [1, 2, 5, 10, 20]
 
-const INFO_HASH = /^[a-f0-9]{40}$/
 const FILE_VERSION = 1
 const MAX_ENTRIES = 1000
 const GB = 1024 ** 3
@@ -62,7 +62,7 @@ const exists = (file: string) =>
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
-export const isInfoHash = (value: unknown): value is string => typeof value === 'string' && INFO_HASH.test(value)
+export { isInfoHash }
 
 function text(value: unknown, max: number): string | undefined {
   if (typeof value !== 'string') return undefined

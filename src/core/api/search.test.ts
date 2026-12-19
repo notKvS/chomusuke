@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import type { ProviderRegistry } from '../providers/registry.ts'
+import type { CoreApiDeps } from './deps.ts'
+import { createSearchApi } from './search.ts'
+
+const searchApi = (registry: Partial<ProviderRegistry>) =>
+  createSearchApi({
+    registry: registry as ProviderRegistry,
+    torrents: {} as CoreApiDeps['torrents'],
+    touchAlbum: async () => {}
+  })
+
+test('a new search cancels the previous one', async () => {
+  let calls = 0
+  const api = searchApi({
+    // The first search waits until it is cancelled; later ones find nothing.
+    search: (_query, signal) =>
+      calls++ === 0
+        ? new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(new Error('aborted'))))
+        : Promise.resolve({ sections: [] } as never)
+  })
+  const first = api.search('one')
+  const second = api.search('two')
+  assert.deepEqual(await first, { ok: false, error: 'Search was replaced by a newer one.' })
+  assert.equal((await second).ok, true)
+})
+
+test('empty query is refused', async () => {
+  const api = searchApi({
+    search: () => assert.fail('an empty query must not reach the providers')
+  })
+  assert.deepEqual(await api.search('   '), { ok: false, error: 'Type a song, album or artist to search for.' })
+})

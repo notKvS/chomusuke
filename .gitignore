@@ -9,8 +9,12 @@ dist/
 !.env.example
 *.pem
 *.key
+# Android signing keystores
+*.jks
+*.keystore
 credentials*
 secrets*
+!SecretsPlugin.kt
 
 # Built plugin bundles (npm run build:plugins)
 plugins/dist/

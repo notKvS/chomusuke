@@ -3,7 +3,10 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
+import { installNodePlatform } from './platform.ts'
 import { DEFAULT_SHARING, LibraryError, SeedLibrary, sanitizeEntry, sanitizeSharing } from './seeding.ts'
+
+installNodePlatform()
 
 const HASH = 'a'.repeat(40)
 const HASH2 = 'b'.repeat(40)

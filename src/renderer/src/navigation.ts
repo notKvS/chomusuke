@@ -10,6 +10,8 @@ export type Page =
   | { kind: 'explore' }
   | { kind: 'settings'; section: SettingsSection }
   | { kind: 'saved' }
+  /** The phone's Library tab, drawn by the phone shell; the desktop never goes there. */
+  | { kind: 'library' }
   | { kind: 'liked' }
   | { kind: 'playlist'; id: string }
   | { kind: 'album'; infoHash: string }

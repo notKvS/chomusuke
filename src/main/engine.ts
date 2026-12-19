@@ -2,44 +2,19 @@ import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 // Type-only: WebTorrent takes ~1 s to load, so it's imported when the first torrent is (see TorrentEngine.start).
 import type { Torrent, default as WebTorrent } from 'webtorrent'
-import type { Album, SourceHints, TorrentDetails, TorrentStats, Track } from '../shared/types.ts'
-import { buildLibrary } from './library.ts'
+import type { TrackAnnotation } from '../core/providers/types.ts'
+import { SourceError } from '../core/source.ts'
+import { albumFromTorrent } from '../core/torrent-album.ts'
+import type { Album, SourceHints, TorrentDetails, TorrentStats } from '../shared/types.ts'
 import { logger } from './log.ts'
-import { SourceError } from './source.ts'
 import type { StreamableFile } from './stream-server.ts'
 
 const log = logger('torrent')
 
-const MIME_TYPES: Record<string, string> = {
-  mp3: 'audio/mpeg',
-  m4a: 'audio/mp4',
-  aac: 'audio/aac',
-  ogg: 'audio/ogg',
-  oga: 'audio/ogg',
-  opus: 'audio/ogg',
-  flac: 'audio/flac',
-  wav: 'audio/wav',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  png: 'image/png',
-  webp: 'image/webp'
-}
-
 const READY_TIMEOUT_MS = 90_000
-// Caps against hostile metadata: real albums and discographies stay far below these.
-const MAX_FILES = 50_000
-const MAX_TRACKS = 5_000
-const MAX_PIECE_LENGTH = 64 * 1024 * 1024
 /** Files listed in the details panel; the rest are only counted. */
 const MAX_DETAIL_FILES = 500
 const MAX_DETAIL_TRACKERS = 50
-
-export interface TrackAnnotation {
-  title?: string
-  artist?: string
-  trackNo?: number
-  duration?: number
-}
 
 interface LoadedTorrent {
   torrent: Torrent
@@ -71,8 +46,6 @@ export interface TorrentActivity {
   numPeers: number
   uploadSpeed: number
 }
-
-const extensionOf = (name: string): string => name.slice(name.lastIndexOf('.') + 1).toLowerCase()
 
 /** Owns the WebTorrent client and maps torrents to playable albums. */
 export class TorrentEngine {
@@ -405,53 +378,18 @@ export class TorrentEngine {
       (!inCache && !storeDir.startsWith(this.libraryDir + path.sep)) ||
       torrent.files.some(f => !path.resolve(storeDir, f.path).startsWith(storeDir + path.sep))
     if (unsafe) throw new SourceError('This torrent contains unsafe file paths and was blocked.')
-    if (torrent.files.length > MAX_FILES || torrent.pieceLength > MAX_PIECE_LENGTH) {
-      throw new SourceError('This torrent is too large to open.')
-    }
 
-    const library = buildLibrary(
-      torrent.name,
-      torrent.files.map(f => ({ path: f.path, length: f.length }))
-    )
-    if (library.tracks.length === 0) throw new SourceError("This torrent doesn't contain any playable audio.")
-    library.tracks = library.tracks.slice(0, MAX_TRACKS)
-
-    const base = `${this.mediaBaseUrl}/${torrent.infoHash}`
-    const servable = new Map<number, string>()
-    const artist = hints.artist ?? library.artist
-
-    const tracks: Track[] = library.tracks.map(t => {
-      servable.set(t.fileIndex, MIME_TYPES[t.format.toLowerCase()])
-      return {
-        ...t,
-        id: `${torrent.infoHash}:${t.fileIndex}`,
-        artist: t.artist ?? artist,
-        url: `${base}/${t.fileIndex}`
-      }
-    })
-
-    let coverUrl: string | undefined
-    if (library.coverIndex !== undefined) {
-      const coverMime = MIME_TYPES[extensionOf(torrent.files[library.coverIndex].name)]
-      if (coverMime) {
-        servable.set(library.coverIndex, coverMime)
-        coverUrl = `${base}/${library.coverIndex}`
-      }
-    }
-
-    return {
-      torrent,
-      servable,
-      inCache,
-      album: {
+    const { album, servable } = albumFromTorrent(
+      {
         infoHash: torrent.infoHash,
-        title: hints.title ?? library.title,
-        artist,
-        coverUrl,
-        tracks,
-        totalSize: tracks.reduce((sum, t) => sum + t.size, 0)
-      }
-    }
+        name: torrent.name,
+        pieceLength: torrent.pieceLength,
+        files: torrent.files.map(f => ({ path: f.path, length: f.length }))
+      },
+      hints,
+      this.mediaBaseUrl
+    )
+    return { torrent, servable, inCache, album }
   }
 }
 

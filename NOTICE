@@ -1,0 +1,20 @@
+Chomusuke
+Copyright (C) 2026 notKvS
+https://github.com/notKvS/chomusuke
+
+Chomusuke is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public
+License, version 3 only, as published by the Free Software Foundation, with the additional term below. See LICENSE for
+the full text. Chomusuke is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE.
+
+Additional term under section 7(b) of the GNU Affero General Public License, version 3:
+
+  Anyone who conveys Chomusuke or a work based on it, or lets people use a modified version over a network, must
+  preserve this author attribution and display it in the Appropriate Legal Notices of that work (for example an
+  About screen, a credits page or its documentation):
+
+    Based on Chomusuke by notKvS - https://github.com/notKvS/chomusuke
+
+The search plugin templates plugins/src/bitsearch.ts, bt-etree.ts, glotorrents.ts, rockbox.ts, torrentdownload.ts,
+torrentdownloads.ts and torrentgalaxy.ts are ports of community search plugins for qBittorrent. Credit for how those
+sites are searched goes to the plugins' original authors.

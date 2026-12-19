@@ -1,0 +1,21 @@
+{
+  "$schema": "../../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "Chomusuke",
+  "version": "0.1.0",
+  "identifier": "com.chomusuke.app",
+  "build": {
+    "frontendDist": "../dist",
+    "beforeDevCommand": { "script": "npm run mobile:ui", "wait": true },
+    "beforeBuildCommand": "npm run mobile:ui"
+  },
+  "app": {
+    "windows": [{ "label": "main", "title": "Chomusuke", "width": 480, "height": 720 }],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"]
+  }
+}

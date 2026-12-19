@@ -1,12 +1,22 @@
 import { mkdir, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { app, BrowserWindow, safeStorage, session } from 'electron'
+import { createCoreApi } from '../core/api/index.ts'
+import { createArtistLookup } from '../core/genres.ts'
+import { PlayHistory } from '../core/history.ts'
+import { PlaylistStore } from '../core/playlists.ts'
+import { BUNDLED_REPOSITORY, bundledPlugins } from '../core/plugin-host/bundled.ts'
+import type { PluginManifest } from '../core/plugin-host/manifest.ts'
+import { buildProviders } from '../core/providers/build.ts'
+import { CoverFinder } from '../core/providers/covers.ts'
+import { ProviderRegistry } from '../core/providers/registry.ts'
+import { ProviderSettingsStore, type SecretBox } from '../core/providers/settings.ts'
+import { RatingsStore } from '../core/ratings.ts'
+import { createSimilarSongs } from '../core/similar.ts'
 import { handleCrash, watchForCrashes } from './crash.ts'
 import { isCrash } from './crash-info.ts'
 import { DiscordPresence } from './discord.ts'
 import { TorrentEngine } from './engine.ts'
-import { createArtistLookup } from './genres.ts'
-import { PlayHistory } from './history.ts'
 import { HttpSource } from './http-source.ts'
 import * as backup from './ipc/backup.ts'
 import type { IpcDeps } from './ipc/deps.ts'
@@ -26,19 +36,13 @@ import * as torrent from './ipc/torrent.ts'
 import * as updateIpc from './ipc/update.ts'
 import * as windowIpc from './ipc/window.ts'
 import { logger } from './log.ts'
-import { PlaylistStore } from './playlists.ts'
-import { BUNDLED_REPOSITORY, bundledPlugins } from './plugin-host/defaults.ts'
+import { installNodePlatform } from './platform.ts'
 import { hostPage, PluginHost, togglePluginDevTools } from './plugin-host/host.ts'
-import type { PluginManifest } from './plugin-host/manifest.ts'
-import { CoverFinder } from './providers/covers.ts'
-import { ProviderRegistry } from './providers/registry.ts'
-import { ProviderSettingsStore, type SecretBox } from './providers/settings.ts'
-import { RatingsStore } from './ratings.ts'
 import { SeedLibrary } from './seeding.ts'
-import { createSimilarSongs } from './similar.ts'
 import { type StreamServer, startStreamServer } from './stream-server.ts'
 import { Updater } from './updater.ts'
 
+installNodePlatform()
 const log = logger('app')
 watchForCrashes()
 log.info(
@@ -198,25 +202,48 @@ function registerIpc(
   settings: ProviderSettingsStore,
   updater: Updater
 ): void {
-  const deps: IpcDeps = {
-    assertTrustedSender: trustedSenderGuard(() => mainWindow),
-    mainWindow: () => mainWindow,
+  const rebuildProviders = () => {
+    const enabled = settings.enabled()
+    registry.setProviders(
+      buildProviders(enabled, {
+        pluginRuntime,
+        findRelease: (wanted, signal) => registry.findRelease(wanted, signal)
+      })
+    )
+    disposeUnusedHosts(new Set(enabled.flatMap(p => (p.type === 'plugin' ? [p.manifest.id] : []))))
+  }
+  const api = createCoreApi({
     torrents,
-    httpSource,
+    httpSource: {
+      load: async playable => httpSource.load(playable),
+      songInfo: (infoHash, key) => httpSource.songInfo(infoHash, key)
+    },
     registry,
     settings,
-    library,
     ratings,
     playlists,
     history,
     artistInfo,
     similarSongs,
+    rebuildProviders,
+    touchAlbum: infoHash => library.touch(infoHash),
+    // LRCLIB asks apps to say who they are.
+    userAgent: `Chomusuke/${app.getVersion()} (https://github.com/notKvS/chomusuke)`
+  })
+  const deps: IpcDeps = {
+    assertTrustedSender: trustedSenderGuard(() => mainWindow),
+    mainWindow: () => mainWindow,
+    api,
+    torrents,
+    settings,
+    library,
+    ratings,
+    playlists,
     presence,
     pluginRuntime,
-    disposeUnusedHosts,
+    rebuildProviders,
     updater
   }
-  // Providers first: it builds the search sources the other handlers use.
   const areas = [
     providers,
     sources,

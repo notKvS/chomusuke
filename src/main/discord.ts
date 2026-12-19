@@ -1,10 +1,10 @@
 import type { Socket } from 'node:net'
 // Type-only: the client library takes ~0.5 s to load, so it's imported when Discord is first used (connect).
 import type { Client, SetActivity } from '@xhayper/discord-rpc'
+import type { CoverWanted } from '../core/providers/covers.ts'
+import { isRecord, text } from '../core/song-ref.ts'
 import type { DiscordStatus, NowPlaying } from '../shared/types.ts'
 import { logger } from './log.ts'
-import type { CoverWanted } from './providers/covers.ts'
-import { isRecord, text } from './song-ref.ts'
 
 const log = logger('discord')
 

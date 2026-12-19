@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { TAB_TITLES, TABS, tabOf } from './tabs.ts'
+
+test('four tabs, in order, with their icons and names', () => {
+  assert.deepEqual(
+    TABS.map(t => [t.tab, t.icon, t.label]),
+    [
+      ['home', 'home', 'Home'],
+      ['explore', 'explore', 'Explore'],
+      ['library', 'library', 'Library'],
+      ['settings', 'settings', 'Settings']
+    ]
+  )
+  assert.equal(TAB_TITLES.settings, 'Settings')
+})
+
+test('every settings page belongs to the Settings tab', () => {
+  for (const section of ['appearance', 'charts', 'plugins', 'sharing', 'backup', 'updates'] as const)
+    assert.equal(tabOf({ kind: 'settings', section }), 'settings')
+})
+
+test('liked, saved and playlists stay under Library', () => {
+  assert.equal(tabOf({ kind: 'liked' }), 'library')
+  assert.equal(tabOf({ kind: 'saved' }), 'library')
+  assert.equal(tabOf({ kind: 'playlist', id: 'p' }), 'library')
+})
+
+test('tab roots map to themselves; search and albums to none', () => {
+  for (const kind of ['home', 'explore', 'library'] as const) assert.equal(tabOf({ kind }), kind)
+  assert.equal(tabOf({ kind: 'search', query: 'x' }), undefined)
+  assert.equal(tabOf({ kind: 'album', infoHash: 'h' }), undefined)
+})
