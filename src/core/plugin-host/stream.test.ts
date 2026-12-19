@@ -87,6 +87,20 @@ test('tracks must be https on a declared host; headers are limited to the allow-
   assert.throws(() => sanitizeStreamAlbum({ title: 'no tracks' }, manifest))
 })
 
+test('the HLS mime survives (lower-cased) but other non-audio types are dropped', () => {
+  const album = sanitizeStreamAlbum(
+    {
+      tracks: [
+        { title: 'Playlist', url: 'https://media.example.org/a.m3u8', mime: 'Application/vnd.apple.mpegurl' },
+        { title: 'Json', url: 'https://media.example.org/b.json', mime: 'application/json' }
+      ]
+    },
+    manifest
+  )
+  assert.equal(album.tracks[0].mime, 'application/vnd.apple.mpegurl')
+  assert.equal(album.tracks[1].mime, undefined)
+})
+
 function fakeRuntime(): PluginRuntime & { calls: Array<[string, unknown]> } {
   const calls: Array<[string, unknown]> = []
   return {

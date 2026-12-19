@@ -1,4 +1,5 @@
 import type { PluginKind, SourceCategory } from '../../shared/types.ts'
+import { HLS_MIME } from '../hls.ts'
 import { chartRef } from '../providers/chart-match.ts'
 import type { HttpTrack, ProviderAlbum } from '../providers/types.ts'
 
@@ -406,7 +407,10 @@ export function sanitizeStreamAlbum(raw: unknown, manifest: PluginManifest): Str
       url,
       headers,
       duration: duration !== undefined && duration <= 86_400 ? duration : undefined,
-      mime: typeof item.mime === 'string' && AUDIO_MIME.test(item.mime) ? item.mime.toLowerCase() : undefined,
+      mime:
+        typeof item.mime === 'string' && (AUDIO_MIME.test(item.mime) || item.mime.toLowerCase() === HLS_MIME)
+          ? item.mime.toLowerCase()
+          : undefined,
       format: text(item.format, 8)?.toUpperCase()
     })
   }

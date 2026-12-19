@@ -14,6 +14,8 @@ export interface Track {
   size: number
   /** Loopback streaming URL for an <audio> element */
   url: string
+  /** The stream is an HLS playlist, played through hls.js or the phone's native player */
+  hls?: true
 }
 
 export interface Album {

@@ -88,7 +88,10 @@ export interface StreamTrack {
   headers?: Record<string, string>
   /** Seconds */
   duration?: number
-  /** audio/* type, for when the server's own Content-Type says nothing useful */
+  /**
+   * An `audio/*` type, for when the server's own Content-Type says nothing useful, or
+   * `application/vnd.apple.mpegurl` when `url` is an HLS playlist (VOD, unencrypted).
+   */
   mime?: string
   /** Short label for the track list, e.g. MP3 */
   format?: string

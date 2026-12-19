@@ -87,3 +87,17 @@ test('extensions and mime types', () => {
   assert.equal(extensionOf('not a url'), '')
   assert.equal(MIME_BY_EXTENSION.m4a, 'audio/mp4')
 })
+
+test('marks HLS tracks', () => {
+  const { album } = httpAlbum(
+    playable({
+      tracks: [
+        { title: 'Playlist', url: 'https://cdn.example/a.m3u8', mime: 'application/vnd.apple.mpegurl' },
+        { title: 'Plain', url: 'https://cdn.example/b.mp3', mime: 'audio/mpeg' }
+      ]
+    }),
+    BASE
+  )
+  assert.equal(album.tracks[0].hls, true)
+  assert.equal('hls' in album.tracks[1], false)
+})

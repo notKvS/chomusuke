@@ -106,7 +106,7 @@ export interface HttpTrack {
   headers?: Record<string, string>
   /** Seconds */
   duration?: number
-  /** audio/* type, for when the upstream's own Content-Type says nothing useful */
+  /** audio/* type, for when the upstream's own Content-Type says nothing useful; HLS_MIME when `url` is an HLS playlist */
   mime?: string
   /** Short label for the track list, e.g. MP3 */
   format?: string
