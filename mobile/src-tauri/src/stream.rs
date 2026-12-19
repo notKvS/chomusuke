@@ -33,7 +33,7 @@ struct Server {
 pub struct Bases {
     /// `http://127.0.0.1:<port>/media/<token>`: append `/<info hash>/<file index>`.
     pub media: String,
-    /// `http://127.0.0.1:<port>/http/<token>`: append `/<album id>/<file index>`.
+    /// `http://127.0.0.1:<port>/http/<token>`: append `/<album id>/<file index>`, or `/<piece>` more for an HLS piece.
     pub http: String,
 }
 
@@ -55,6 +55,7 @@ pub async fn start(session: Arc<Session>, albums: Arc<HttpAlbums>) -> anyhow::Re
     let app = Router::new()
         .route("/media/{token}/{info_hash}/{index}", get(serve))
         .route("/http/{token}/{id}/{index}", get(serve_http))
+        .route("/http/{token}/{id}/{index}/{part}", get(serve_http_part))
         .with_state(server);
     tokio::spawn(async move { axum::serve(listener, app).await });
     Ok(bases)
@@ -96,7 +97,24 @@ async fn serve_http(
         Some(refusal) => refusal,
         None => {
             let range = headers.get(header::RANGE).and_then(|v| v.to_str().ok());
-            server.albums.serve(&id, index, range).await
+            // The base an HLS playlist's pieces are pointed back at.
+            let base = format!("http://{}/http/{}", server.host, server.token);
+            server.albums.serve(&base, &id, index, range).await
+        }
+    })
+}
+
+/// One piece of an HLS track's playlist.
+async fn serve_http_part(
+    State(server): State<Arc<Server>>,
+    Path((token, id, index, part)): Path<(String, String, usize, usize)>,
+    headers: HeaderMap,
+) -> Response {
+    harden(match denied(&server, &token, &headers) {
+        Some(refusal) => refusal,
+        None => {
+            let range = headers.get(header::RANGE).and_then(|v| v.to_str().ok());
+            server.albums.serve_part(&id, index, part, range).await
         }
     })
 }
@@ -270,5 +288,72 @@ mod tests {
             .unwrap();
         assert_eq!(unknown.status(), 404);
         assert_eq!(unknown.headers()["x-content-type-options"], "nosniff");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_hls_track_points_its_pieces_back_at_the_server() {
+        let upstream = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+            .await
+            .unwrap();
+        let upstream_url = format!("http://{}/p.m3u8", upstream.local_addr().unwrap());
+        tokio::spawn(async move {
+            let playlist = "#EXTM3U\n#EXT-X-ENDLIST\n#EXTINF:1,\nseg.m4s\n";
+            let app = Router::new()
+                .route(
+                    "/p.m3u8",
+                    get(move || async move {
+                        (
+                            [(header::CONTENT_TYPE, "application/vnd.apple.mpegurl")],
+                            playlist,
+                        )
+                    }),
+                )
+                .route("/seg.m4s", get(|| async { "bytes" }));
+            axum::serve(upstream, app).await
+        });
+        let (bases, _dir) = started(&upstream_url).await;
+        let client = reqwest::Client::new();
+
+        let playlist = client
+            .get(format!("{}/{ID}/0", bases.http))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(playlist.status(), 200);
+        assert_eq!(
+            playlist.headers()["content-type"],
+            "application/vnd.apple.mpegurl"
+        );
+        assert_eq!(playlist.headers()["x-content-type-options"], "nosniff");
+        let text = playlist.text().await.unwrap();
+        let piece = format!("{}/{ID}/0/0", bases.http);
+        assert!(text.lines().any(|line| line == piece), "{text}");
+
+        let res = client.get(&piece).send().await.unwrap();
+        assert_eq!(res.status(), 200);
+        assert_eq!(res.headers()["content-type"], "audio/mp4");
+        assert_eq!(res.headers()["cache-control"], "no-store");
+        assert_eq!(res.text().await.unwrap(), "bytes");
+
+        let (origin, _) = bases.http.rsplit_once('/').unwrap();
+        let wrong_token = client
+            .get(format!("{origin}/nottoken/{ID}/0/0"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(wrong_token.status(), 404);
+        let wrong_host = client
+            .get(&piece)
+            .header("Host", "evil.example")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(wrong_host.status(), 403);
+        let unknown = client
+            .get(format!("{}/{ID}/0/9", bases.http))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(unknown.status(), 404);
     }
 }

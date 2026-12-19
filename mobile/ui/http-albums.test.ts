@@ -137,3 +137,16 @@ test('only the last 50 albums are kept', async () => {
   assert.ok(source.songInfo(id(1), '1-one'))
   assert.ok(source.songInfo(id(50), '1-one'))
 })
+
+test('sends the HLS mime to Rust', async () => {
+  const { calls, source } = fakeEngine()
+
+  await source.load(
+    playable({
+      tracks: [{ title: 'Stream', url: 'https://cdn.example/playlist.m3u8', mime: 'application/vnd.apple.mpegurl' }]
+    })
+  )
+
+  const files = (calls[0].args as { files: { mime: string }[] }).files
+  assert.equal(files[0].mime, 'application/vnd.apple.mpegurl')
+})

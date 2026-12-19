@@ -1,6 +1,7 @@
 mod engine;
 #[cfg(feature = "fixture")]
 mod fixture;
+mod hls;
 mod http_source;
 mod range;
 mod stream;

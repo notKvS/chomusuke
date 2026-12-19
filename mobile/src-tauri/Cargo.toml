@@ -21,6 +21,8 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 anyhow = "1"
 axum = "0.8"
+# Already built for reqwest and librqbit; here it only chains the first bytes of a response back onto the rest.
+futures-util = { version = "0.3", default-features = false }
 getrandom = "0.3"
 # rust-tls instead of the default native TLS: OpenSSL is painful to build for Android. disable-upload: the phone
 # doesn't share, as Settings → Sharing says.
