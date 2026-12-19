@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { COUNTRIES, LANGUAGES } from '../../../shared/regions'
 import type { ExploreOverview, ExploreSource, ProviderSection, SearchAlbum } from '../../../shared/types'
-import { defaultRegion, storedCategory } from './explore-choice'
+import { defaultRegion, retryRegion, storedCategory } from './explore-choice'
 import { Icon } from './Icon'
 import { Sticker } from './mascot/Sticker'
 import { SectionBody } from './SearchView'
@@ -105,8 +105,8 @@ function RegionPicker({
   onChoice
 }: {
   source: ExploreSource
-  /** The country "Default" stands for: the device's, or the one saved in the chart's settings. */
-  fallback: string
+  /** The country "Default" stands for (the device's, or the chart's saved one); unknown when the plugin decides. */
+  fallback: string | undefined
   choice: string
   onChoice: (choice: string) => void
 }) {
@@ -115,7 +115,7 @@ function RegionPicker({
     <label className="explore__region">
       <span>Country</span>
       <select value={choice} onChange={e => onChoice(e.target.value)} aria-label={`${source.name} country`}>
-        <option value={DEFAULT_CHOICE}>Default ({countryName(fallback)})</option>
+        <option value={DEFAULT_CHOICE}>Default{fallback === undefined ? '' : ` (${countryName(fallback)})`}</option>
         {worldwide && <option value="worldwide">Worldwide</option>}
         <optgroup label="Country">
           {COUNTRIES.map(c => (
@@ -178,10 +178,11 @@ function ExploreShelf({
     const load = async (): Promise<Shelf> => {
       const response = await window.chomusuke.browse(source.id, category, 1, region)
       if (response.ok) return { status: 'done', section: response.section, region }
-      // The device's country may have no list on this chart: show worldwide rather than an error.
-      if (regionIsDevices && source.region?.worldwide) {
-        const worldwide = await window.chomusuke.browse(source.id, category, 1, '')
-        if (worldwide.ok) return { status: 'done', section: worldwide.section, region: '' }
+      // The device's country may have no list on this chart: show worldwide (or its own country) rather than an error.
+      const retry = source.region && retryRegion(source.region, regionIsDevices)
+      if (retry) {
+        const again = await window.chomusuke.browse(source.id, category, 1, retry.region)
+        if (again.ok) return { status: 'done', section: again.section, region: retry.region }
       }
       return { status: 'error', error: response.error }
     }
@@ -191,7 +192,7 @@ function ExploreShelf({
     return () => {
       current = false
     }
-  }, [source.id, category, region, regionIsDevices, source.region?.worldwide])
+  }, [source.id, category, region, regionIsDevices, source.region])
 
   return (
     <section className="shelf">
@@ -215,7 +216,9 @@ function ExploreShelf({
       {followsCountry && (
         <RegionPicker
           source={source}
-          fallback={fromDevice ?? source.region?.current ?? ''}
+          fallback={
+            fromDevice ?? (source.region?.current || source.region?.worldwide ? source.region.current : undefined)
+          }
           choice={choice}
           onChoice={pick}
         />

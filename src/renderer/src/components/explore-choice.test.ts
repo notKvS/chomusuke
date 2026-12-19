@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { defaultRegion, regionOf, storedCategory } from './explore-choice.ts'
+import { defaultRegion, regionOf, retryRegion, storedCategory } from './explore-choice.ts'
 
 const categories = [
   { id: 'top-videos', name: 'Top videos' },
@@ -49,4 +49,16 @@ test('storedCategory reads the key of its source', () => {
     }
   })
   assert.deepEqual(keys, ['chomusuke.category.yt'])
+})
+
+test('retryRegion falls back to worldwide for a chart that has it', () => {
+  assert.deepEqual(retryRegion({ current: '', worldwide: true }, true), { region: '' })
+})
+
+test('retryRegion falls back to the plugin setting for a chart without a worldwide list', () => {
+  assert.deepEqual(retryRegion({ current: '', worldwide: false }, true), { region: undefined })
+})
+
+test('retryRegion does not retry a country the user picked', () => {
+  assert.equal(retryRegion({ current: '', worldwide: true }, false), undefined)
 })

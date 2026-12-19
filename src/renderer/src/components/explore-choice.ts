@@ -13,6 +13,15 @@ export function defaultRegion(region: ChartRegion, deviceCountry: string): strin
   return COUNTRIES.some(c => c.code === deviceCountry) ? deviceCountry : undefined
 }
 
+/**
+ * What to ask again when a chart failed for the device's country: worldwide if the chart has it, else the plugin's
+ * own setting (region undefined). Nothing when the country was picked by the user: that error is shown as it is.
+ */
+export function retryRegion(region: ChartRegion, fromDevice: boolean): { region: string | undefined } | undefined {
+  if (!fromDevice) return undefined
+  return { region: region.worldwide ? '' : undefined }
+}
+
 /** The tab to open: the saved one if the chart still has it (or its renamed successor), else the first. */
 export function storedCategory(
   sourceId: string,

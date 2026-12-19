@@ -54,7 +54,7 @@
     "id": "apple-music-charts",
     "name": "Apple Music charts",
     "description": "Most played on Apple Music, plus the iTunes Store's top albums and songs overall and by genre. Plays each one through your plugins.",
-    "version": "1.0.3",
+    "version": "1.0.4",
     "type": "chart",
     "code": "apple-music-charts.js",
     "hosts": ["rss.marketingtools.apple.com", "itunes.apple.com"],
@@ -82,8 +82,8 @@
       "country": {
         "type": "string",
         "label": "Country",
-        "description": "Two-letter store country, e.g. us, gb, in, jp",
-        "default": "us"
+        "description": "Two-letter store country, e.g. us, gb, in, jp; blank for us",
+        "default": ""
       }
     }
   },
