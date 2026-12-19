@@ -147,7 +147,11 @@ export function usePlayer(
         hls: track.hls === true
       })
       detachSource.current()
-      detachSource.current = attachSource(audio, track.url, track.hls === true)
+      detachSource.current = attachSource(audio, track.url, track.hls === true, undefined, reason => {
+        patch({ isPlaying: false, isBuffering: false })
+        log.error(`hls.js failed on ${track.id}: ${reason}`)
+        onErrorRef.current(`Couldn't play “${track.title}”. ${reason}`)
+      })
       audio.play().catch((err: unknown) => {
         // Switching tracks quickly aborts the previous play() — that's expected.
         if (err instanceof DOMException && err.name === 'AbortError') return
