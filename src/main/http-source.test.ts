@@ -364,3 +364,33 @@ test('checks every piece like any other upstream link', async () => {
     globalThis.fetch = original
   }
 })
+
+test('sign-in headers go to pieces on the playlist’s host but not to pieces on another host', async () => {
+  const cookies: Array<string | undefined> = []
+  const other = http.createServer((req, res) => {
+    cookies.push(req.headers.cookie)
+    res.writeHead(206, { 'Content-Range': `bytes 0-0/${DATA.length}`, 'Content-Length': 1 }).end(DATA.subarray(0, 1))
+  })
+  await new Promise<void>(resolve => other.listen(0, '127.0.0.1', resolve))
+  try {
+    const elsewhere = `http://127.0.0.1:${(other.address() as AddressInfo).port}`
+    const hls = source()
+    hls.load({
+      ...hlsPlayable(`${base}/hls/pl`, HLS_MIME),
+      tracks: [{ title: 'Song', url: `${base}/hls/pl-cross`, mime: HLS_MIME, headers: { Cookie: 'a=b', Referer: 'r' } }]
+    })
+    hls.seedPlaylist(
+      ID,
+      0,
+      `#EXTM3U\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXTINF:1,\n${base}/hls/seg1.m4s\n#EXTINF:1,\n${elsewhere}/seg2.m4s\n`,
+      `${base}/hls/pl-cross`
+    )
+    await hls.resolveFile(ID, 0, 0)
+    await hls.resolveFile(ID, 0, 1)
+    assert.equal(seen.findLast(s => s.url === '/hls/seg1.m4s')?.cookie, 'a=b')
+    assert.deepEqual(cookies, [undefined])
+  } finally {
+    other.closeAllConnections()
+    other.close()
+  }
+})

@@ -40,6 +40,8 @@ interface Probe {
 interface Playlist {
   at: number
   playlist: HlsPlaylist
+  /** Where the playlist came from (after redirects): pieces on other origins don't get the track's sign-in details */
+  origin: string
   /** Piece 0 is the EXT-X-MAP (the init segment), whatever its file extension says */
   mapFirst: boolean
   text: Buffer
@@ -124,17 +126,32 @@ export class HttpSource {
     let piece = playlist.pieces.get(part)
     if (!piece) {
       const created: Entry = {
-        track: { title: entry.track.title, url, headers: entry.track.headers },
+        track: { title: entry.track.title, url, headers: this.pieceHeaders(entry.track.headers, url, playlist.origin) },
         mime: part === 0 && playlist.mapFirst ? 'audio/mp4' : pieceMime(url),
         refresh: async () => {
           const fresh = await this.playlistOf(entry, infoHash, fileIndex, true)
-          created.track = { ...created.track, url: fresh.playlist.pieces[part] ?? url }
+          const next = fresh.playlist.pieces[part] ?? url
+          created.track = {
+            ...created.track,
+            url: next,
+            headers: this.pieceHeaders(entry.track.headers, next, fresh.origin)
+          }
         }
       }
       piece = created
       playlist.pieces.set(part, piece)
     }
     return this.fileOf(piece, what, await this.probe(piece, what))
+  }
+
+  /** The track's headers for a piece; Cookie and Authorization stay with the playlist's own origin. */
+  private pieceHeaders(
+    headers: Record<string, string> | undefined,
+    pieceUrl: string,
+    playlistOrigin: string
+  ): Record<string, string> | undefined {
+    if (!headers || new URL(pieceUrl).origin === playlistOrigin) return headers
+    return Object.fromEntries(Object.entries(headers).filter(([name]) => !/^(cookie|authorization)$/i.test(name)))
   }
 
   private fileOf(entry: Entry, what: string, probe: Probe): StreamableFile {
@@ -173,6 +190,7 @@ export class HttpSource {
     return {
       at: Date.now(),
       playlist,
+      origin: new URL(playlistUrl).origin,
       mapFirst: playlist.lines.some(line => line.trim().startsWith('#EXT-X-MAP:')),
       text: Buffer.from(rewriteHlsPlaylist(playlist, n => `${served}/${n}`)),
       pieces: new Map()
