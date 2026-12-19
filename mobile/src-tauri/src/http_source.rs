@@ -1414,8 +1414,11 @@ mod tests {
             ID,
             0,
             &vod(
+                // Refused by the address check (an IP literal, so no DNS); nothing here could receive it anyway.
                 "https://10.0.0.1/seg.m4s",
-                &[&format!("https://127.0.0.1/s.m4s?{addr}")],
+                // A piece the local server can receive, so the counter below can tell: only the https and port
+                // checks stand between it and a request.
+                &[&format!("http://{addr}/s.m4s")],
             ),
             "https://example.com/p.m3u8",
         );
