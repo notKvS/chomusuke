@@ -33,7 +33,6 @@ export function isHlsType(contentType: string | null | undefined): boolean {
   return !!contentType && PLAYLIST_TYPES.has(contentType.split(';')[0].trim().toLowerCase())
 }
 
-/** A tag line's name (`#EXTINF`) and what follows its first `:`. */
 function tagOf(line: string): [string, string] {
   const colon = line.indexOf(':')
   return colon === -1 ? [line, ''] : [line.slice(0, colon), line.slice(colon + 1)]
@@ -60,7 +59,6 @@ function attributes(list: string): Map<string, string> {
   return out
 }
 
-/** The text of a quoted-string attribute value; undefined when there is none. */
 function unquote(value: string | undefined): string | undefined {
   return value !== undefined && value.length >= 2 && value.startsWith('"') && value.endsWith('"')
     ? value.slice(1, -1)

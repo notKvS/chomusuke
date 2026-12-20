@@ -52,7 +52,6 @@ fn trim(line: &str) -> &str {
     line.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
 }
 
-/// A tag line's name (`#EXTINF`) and what follows its first `:`.
 fn tag_of(line: &str) -> (&str, &str) {
     line.split_once(':').unwrap_or((line, ""))
 }
@@ -78,7 +77,6 @@ fn attributes(list: &str) -> HashMap<&str, &str> {
         .collect()
 }
 
-/// The text of a quoted-string attribute value; `None` when there is none.
 fn unquote(value: Option<&str>) -> Option<&str> {
     value
         .filter(|v| v.len() >= 2 && v.starts_with('"') && v.ends_with('"'))
