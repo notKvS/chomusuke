@@ -19,7 +19,10 @@ jobs:
     name: Check the plugins
     runs-on: ubuntu-latest
     steps:
+      # The plugins run as code in this job: no token is left in .git for them, and the step that runs them gets none.
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v5
         with:
           node-version: 24
@@ -27,6 +30,9 @@ jobs:
       - run: npm ci
       - run: npm run build:plugins
       - run: npm run check:plugins
+      - name: File the issues
+        if: always()
+        run: npm run check:plugins -- --file-issues plugin-check.json
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/upload-artifact@v4

@@ -144,8 +144,25 @@ test('an HLS track is checked through its first piece', async () => {
     JSON.stringify(results)
   )
   assert.equal(calls.length, 2)
-  assert.equal(calls[0].url, hls.url)
+  assert.deepEqual(calls[0], { url: hls.url, range: null })
   assert.deepEqual(calls[1], { url: 'https://api-v2.soundcloud.com/init.mp4', range: 'bytes=0-1023' })
+})
+
+test('a track type the app drops fails the open step', async () => {
+  const track = { ...plainTrack, mime: 'application/x-mpegURL' }
+  const plugin = { search: async () => [searchResult], open: async () => ({ tracks: [track] }) }
+  const results = await checkPlugin(
+    manifestOf('soundcloud'),
+    plugin,
+    (async () => new Response(new Uint8Array(1024), { status: 206 })) as typeof fetch
+  )
+  const open = results.find(r => r.step === 'open')
+  assert.equal(open?.kind, 'fail', JSON.stringify(results))
+  assert.match(open?.detail ?? '', /application\/x-mpegURL/)
+  assert.equal(
+    results.some(r => r.step === 'audio' || r.step === 'hls'),
+    false
+  )
 })
 
 test('a live HLS playlist fails', async () => {

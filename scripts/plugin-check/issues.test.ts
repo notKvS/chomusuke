@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { applyIssues, type IssueAction, type OpenIssue, planIssues } from './issues.ts'
+import { applyIssues, type IssueAction, listOpenIssues, type OpenIssue, planIssues } from './issues.ts'
 import type { StepResult } from './run.ts'
 
 const RUN = 'https://github.com/notKvS/chomusuke/actions/runs/1'
@@ -112,4 +112,33 @@ test('applyIssues sends the label', async () => {
 test('applyIssues fails loudly when GitHub refuses', async () => {
   const fetchImpl = (async () => new Response('no', { status: 403 })) as typeof fetch
   await assert.rejects(applyIssues([{ kind: 'open', title: 'T', body: 'B' }], 'o/r', 'tok', fetchImpl), /403/)
+})
+
+test('listOpenIssues finds the check’s issues by label or, if the label was dropped, by title', async () => {
+  const issue = (number: number, title: string, labels: string[], extra = {}) => ({
+    number,
+    title,
+    body: 'B',
+    labels: labels.map(name => ({ name })),
+    ...extra
+  })
+  const labelled = issue(1, 'Plugin check: Audius is failing', ['plugin-check'])
+  const unlabelled = issue(2, 'Plugin check: Jamendo is failing', [])
+  const urls: string[] = []
+  const fetchImpl = (async (url: unknown) => {
+    urls.push(String(url))
+    const all = [
+      labelled,
+      unlabelled,
+      issue(3, 'Something else', []),
+      issue(4, 'Plugin check: a pull request', ['plugin-check'], { pull_request: {} })
+    ]
+    const list = String(url).includes('labels=plugin-check')
+      ? all.filter(i => i.labels.some(l => l.name === 'plugin-check'))
+      : all
+    return new Response(JSON.stringify(list))
+  }) as typeof fetch
+  const open = await listOpenIssues('o/r', 'tok', fetchImpl)
+  assert.deepEqual(open.map(i => i.number).sort(), [1, 2])
+  assert.ok(urls.every(url => url.startsWith('https://api.github.com/repos/o/r/issues?') && url.includes('state=open')))
 })

@@ -83,9 +83,9 @@ function describeError(err: unknown): string {
   return `${err.message}${cause}`
 }
 
-/** The audio request's headers, with the ones a browser would refuse to set sent under their X-Plugin names. */
-function audioHeaders(headers: Record<string, string> | undefined): Record<string, string> {
-  const out: Record<string, string> = { Range: RANGE }
+/** The track's headers, with the ones a browser would refuse to set sent under their X-Plugin names. */
+function trackHeaders(headers: Record<string, string> | undefined): Record<string, string> {
+  const out: Record<string, string> = {}
   for (const [name, value] of Object.entries(headers ?? {}))
     out[/^(user-agent|origin|referer)$/i.test(name) ? `X-Plugin-${name}` : name] = value
   return out
@@ -106,7 +106,7 @@ async function firstBytes(res: Response): Promise<number> {
 }
 
 async function fetchAudio(url: string, headers: Record<string, string> | undefined): Promise<string> {
-  const res = await fetch(url, { headers: audioHeaders(headers) })
+  const res = await fetch(url, { headers: { ...trackHeaders(headers), Range: RANGE } })
   if (res.status !== 200 && res.status !== 206) throw new Error(`HTTP ${res.status} for the audio`)
   const bytes = await firstBytes(res)
   if (bytes === 0) throw new Error('The audio came back empty')
@@ -114,11 +114,26 @@ async function fetchAudio(url: string, headers: Record<string, string> | undefin
 }
 
 async function fetchHls(url: string, headers: Record<string, string> | undefined): Promise<string> {
-  const res = await fetch(url, { headers: audioHeaders(headers) })
+  // The whole playlist, never a range of it: a cut one would look live, or hide pieces.
+  const res = await fetch(url, { headers: trackHeaders(headers) })
   if (!res.ok) throw new Error(`HTTP ${res.status} for the playlist`)
   const { pieces } = parseHlsPlaylist(await res.text(), url)
   if (pieces.length === 0) throw new Error('The playlist has no pieces')
   return `${pieces.length} pieces; first piece: ${await fetchAudio(pieces[0], headers)}`
+}
+
+/** A track type the plugin gave that the app drops (the track then plays as if it had none), if there is one. */
+function droppedMime(raw: unknown, manifest: PluginManifest): string | undefined {
+  for (const track of (raw as { tracks: unknown[] }).tracks) {
+    const mime = (track as { mime?: unknown } | null)?.mime
+    if (typeof mime !== 'string') continue
+    try {
+      if (sanitizeStreamAlbum({ tracks: [track] }, manifest).tracks[0].mime === undefined) return mime
+    } catch {
+      // a track the app leaves out altogether
+    }
+  }
+  return undefined
 }
 
 const summary = (albums: { title: string; artist?: string }[]): string =>
@@ -213,7 +228,13 @@ export async function checkPlugin(
 
     const album = await step(
       'open',
-      async () => sanitizeStreamAlbum(await loaded.open?.({ id: JSON.parse(found[0].ref).id, options }), manifest),
+      async () => {
+        const raw = await loaded.open?.({ id: JSON.parse(found[0].ref).id, options })
+        const opened = sanitizeStreamAlbum(raw, manifest)
+        const dropped = droppedMime(raw, manifest)
+        if (dropped !== undefined) throw new Error(`The app drops the track type ${dropped}`)
+        return opened
+      },
       value => `${value.tracks.length} tracks`
     )
     const track = album?.tracks[0]

@@ -17,7 +17,9 @@ const LABEL = 'plugin-check'
 const API = 'https://api.github.com'
 const MAX_DETAIL = 300
 
-const titleOf = (name: string): string => `Plugin check: ${name} is failing`
+const TITLE_PREFIX = 'Plugin check: '
+
+const titleOf = (name: string): string => `${TITLE_PREFIX}${name} is failing`
 
 /** One line per failing step: the part of the body that says what is wrong. */
 function failureLines(results: StepResult[]): string[] {
@@ -89,12 +91,20 @@ async function github(
   return res.json()
 }
 
-/** The open issues carrying the plugin-check label (pull requests share the endpoint and are skipped). */
+/**
+ * The check's open issues: labelled plugin-check, or titled like one in case GitHub didn't keep the label (each run
+ * would open a duplicate otherwise). Pull requests share the endpoint and are skipped.
+ */
 export async function listOpenIssues(repo: string, token: string, fetchImpl = fetch): Promise<OpenIssue[]> {
-  const list = await github(fetchImpl, token, 'GET', `/repos/${repo}/issues?labels=${LABEL}&state=open&per_page=100`)
-  return (list as { number: number; title: string; body?: string | null; pull_request?: unknown }[])
-    .filter(issue => !issue.pull_request)
-    .map(({ number, title, body }) => ({ number, title, body: body ?? '' }))
+  type Listed = { number: number; title: string; body?: string | null; pull_request?: unknown }
+  const list = async (query: string) =>
+    (await github(fetchImpl, token, 'GET', `/repos/${repo}/issues?${query}state=open&per_page=100`)) as Listed[]
+  const labelled = await list(`labels=${LABEL}&`)
+  const titled = (await list('')).filter(issue => issue.title.startsWith(TITLE_PREFIX))
+  const found = new Map<number, OpenIssue>()
+  for (const { number, title, body, pull_request } of [...labelled, ...titled])
+    if (!pull_request) found.set(number, { number, title, body: body ?? '' })
+  return [...found.values()]
 }
 
 export async function applyIssues(
