@@ -210,10 +210,17 @@ test('SoundCloud: keeps full HLS tracks and leaves previews out', () => {
   assert.equal(toResult(SNIP_TRACK), undefined)
 })
 
-test('SoundCloud: prefers a plain file, then 160k AAC, then 96k AAC, then any other full HLS', () => {
+test('SoundCloud: prefers a plain file, then 160k AAC, then 96k AAC, then any other full single-quality HLS', () => {
   assert.equal(playableOf(ALLOW_TRACK)?.preset, 'aac_160k')
   assert.equal(playableOf({ media: { transcodings: [abr, aac96] } })?.preset, 'aac_96k')
-  assert.equal(playableOf({ media: { transcodings: [abr] } })?.preset, 'abr_sq')
+  // The adaptive list offers several qualities, which neither stream server plays.
+  assert.equal(playableOf({ media: { transcodings: [abr] } }), undefined)
+  assert.equal(playableOf({ media: { transcodings: [{ ...abr, preset: 'other' }] } }), undefined)
+  assert.equal(
+    playableOf({ media: { transcodings: [{ ...abr, format: { protocol: 'hls', mime_type: 'audio/mp4' } }] } }),
+    undefined
+  )
+  assert.equal(toResult({ ...ALLOW_TRACK, media: { transcodings: [abr] } }), undefined)
   assert.equal(playableOf({ media: { transcodings: [aac160, progressive] } }), progressive)
   assert.equal(
     playableOf({

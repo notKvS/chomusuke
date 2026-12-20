@@ -649,7 +649,7 @@
     "id": "soundcloud",
     "name": "SoundCloud",
     "description": "Tracks from independent artists and labels on SoundCloud, played straight from the service (full-length tracks).",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "type": "stream",
     "code": "soundcloud.js",
     "hosts": ["soundcloud.com", "api-v2.soundcloud.com", "*.sndcdn.com", "*.soundcloud.cloud"],

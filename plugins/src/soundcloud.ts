@@ -43,10 +43,13 @@ export const bundleUrls = (html: string): string[] =>
 
 const HLS_MIME = 'application/vnd.apple.mpegurl'
 const isFull = (t: Transcoding): boolean => !!t.url && !t.snipped && !/encrypted/i.test(t.format?.mime_type ?? '')
+/** The adaptive list (`abr_*`, `audio/mpegurl`) offers several qualities, which the app's stream servers refuse. */
+const isAdaptive = (t: Transcoding): boolean =>
+  !!t.preset?.startsWith('abr') || /^audio\/mpegurl\b/i.test(t.format?.mime_type ?? '')
 
 /**
  * The transcoding to play: a full plain file if there is one, else HLS, best quality first (160k AAC, 96k AAC, any
- * other). Previews (`snipped`) and encrypted ones are never picked.
+ * other single-quality one). Previews (`snipped`), encrypted and adaptive ones are never picked.
  */
 export function playableOf(track: ScTrack): Transcoding | undefined {
   const full = (track.media?.transcodings ?? []).filter(isFull)
@@ -55,7 +58,7 @@ export function playableOf(track: ScTrack): Transcoding | undefined {
     full.find(t => t.format?.protocol === 'progressive') ??
     hls.find(t => t.preset?.startsWith('aac_160k')) ??
     hls.find(t => t.preset?.startsWith('aac_96k')) ??
-    hls[0]
+    hls.find(t => !isAdaptive(t))
   )
 }
 
