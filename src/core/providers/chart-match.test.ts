@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { type ChartWanted, chartQueries, findTrack, primaryArtist, rankReleases, scoreRelease } from './chart-match.ts'
+import {
+  type ChartWanted,
+  chartQueries,
+  findTrack,
+  matchRelease,
+  primaryArtist,
+  rankReleases,
+  SURE_MATCH,
+  scoreRelease,
+  wordSimilarity
+} from './chart-match.ts'
 import type { ProviderAlbum } from './types.ts'
 
 const release = (title: string, extra: Partial<ProviderAlbum> = {}): ProviderAlbum => ({ ref: title, title, ...extra })
@@ -167,4 +177,135 @@ test('findTrack finds the song by title, despite numbers, prefixes and tags', ()
     ),
     'b'
   )
+})
+
+test('a song is theirs when the streaming service credits more artists than the chart', () => {
+  const by = (artist: string, title: string, found: ProviderAlbum) =>
+    scoreRelease({ kind: 'song', title, artist }, found) !== undefined
+  assert.equal(
+    by('Rito Riba', 'Dilruba Dilnasheen', release('Dilruba Dilnasheen', { artist: 'Rito Riba, Siddhant kaushal' })),
+    true
+  )
+  assert.equal(
+    by(
+      'Tippu & Sai Abhyankkar',
+      'Veezha Veera',
+      release('Veezha Veera (From "O.M: Operation Mole")', { artist: 'Sai Abhyankkar, Tippu, Arun Srinivasan' })
+    ),
+    true
+  )
+  assert.equal(
+    by(
+      'ARJN, KDS, FIFTY4 & RONN',
+      'KALYANI (Remix) (feat. Shreya Ghoshal)',
+      release('KALYANI (Remix)', { artist: 'ARJN, KDS, FIFTY4, Shreya Ghoshal' })
+    ),
+    true
+  )
+  // …but one of those artists must be the chart's lead artist
+  assert.equal(
+    by(
+      'Rito Riba',
+      'Dilruba Dilnasheen',
+      release('Dilruba Dilnasheen', { artist: 'Siddhant kaushal, Arun Srinivasan' })
+    ),
+    false
+  )
+  assert.equal(by('Bonnie Tyler', 'Holding Out', release('Holding Out', { artist: 'Tyler, The Creator' })), false)
+})
+
+test('a soundtrack song matches with or without its "(From …)" tag', () => {
+  const wanted: ChartWanted = {
+    kind: 'song',
+    title: 'Ji Ji Re Ji (From "Eetha")',
+    artist: 'Shreya Ghoshal & Ajay Gogavale'
+  }
+  const credits = 'Ajay-Atul, Ajay Gogavale, Shreya Ghoshal, Amitabh Bhattacharya'
+  assert.equal(chartQueries(wanted)[0], 'Shreya Ghoshal & Ajay Gogavale Ji Ji Re Ji')
+  assert.notEqual(scoreRelease(wanted, release('Ji Ji Re Ji', { artist: credits })), undefined)
+  assert.notEqual(scoreRelease(wanted, release('Ji Ji Re Ji (From "Eetha")', { artist: credits })), undefined)
+})
+
+test('spelling variants and a missing word still match, a little less surely', () => {
+  const confidence = (wanted: ChartWanted, found: ProviderAlbum) => matchRelease(wanted, found)?.confidence ?? 0
+  const song = (title: string, artist: string): ChartWanted => ({ kind: 'song', title, artist })
+  // The same names transliterated another way
+  const variants: Array<[ChartWanted, ProviderAlbum]> = [
+    [
+      song('Basinga Balaalu', 'Srinidhi Narella, Swamy Naresh & Kalyan Keys'),
+      release('Basinga Balaalu', { artist: 'Swamy Naresh, Srinidhi Nerella, Kalyan Keys' })
+    ],
+    [song('Kamar Me Nimbua', 'Pramod Premi Yadav'), release('Kamar Me Nimbuwa', { artist: 'Pramod Premi Yadav' })],
+    [song('Mela Ghumele', 'Aashish Yadav'), release('Mela Ghumele', { artist: 'Ashish Yadav' })],
+    [song('Jai Ho', 'A R Rahman'), release('Jai Ho', { artist: 'AR Rahman' })],
+    [song('Tu Mil Jaaye', 'Sachin-Jigar'), release('Tu Mil Jaaye', { artist: 'Sachin Jigar' })]
+  ]
+  for (const [wanted, found] of variants) {
+    const sure = confidence(wanted, found)
+    assert.ok(sure >= 0.7 && sure < 1 + Number.EPSILON, `${wanted.title}: ${sure}`)
+  }
+  // One word of four missing
+  assert.ok(
+    confidence(song('Dil Mera Kho Gaya', 'Arijit Singh'), release('Dil Kho Gaya', { artist: 'Arijit Singh' })) >= 0.7
+  )
+  // …but short words must be spelled the same, and two of three missing is another song
+  assert.equal(confidence(song('Love Me Not', 'Ravyn Lenae'), release('Love Me Now', { artist: 'Ravyn Lenae' })), 0)
+  assert.equal(confidence(song('Love Me Not', 'Ravyn Lenae'), release('Love', { artist: 'Ravyn Lenae' })), 0)
+  assert.equal(wordSimilarity('love', 'live'), 0)
+  assert.equal(wordSimilarity('dilnasheen', 'dilnashin'), 0.9)
+})
+
+test('an exact match always ranks first; another recording or a spelling variant comes after', () => {
+  const wanted: ChartWanted = { kind: 'song', title: 'Gulabi Nagar', artist: 'Raushan Rohi' }
+  const ranked = rankReleases(wanted, [
+    { album: release('Gulabi Nagar - Remix', { artist: 'Raushan Rohi', seeders: 5000 }) },
+    { album: release('Gulaabi Nagar', { artist: 'Raushan Rohi', seeders: 900 }) },
+    { album: release('Gulabi Nagar', { artist: 'Raushan Rohi, Srishti Bharti', seeders: 1 }) }
+  ])
+  assert.deepEqual(
+    ranked.map(c => c.album.title),
+    ['Gulabi Nagar', 'Gulaabi Nagar', 'Gulabi Nagar - Remix']
+  )
+  assert.ok(ranked[0].confidence >= SURE_MATCH)
+  assert.ok(ranked[2].confidence < SURE_MATCH)
+})
+
+test('another recording of the song is a close match, never a sure one', () => {
+  const confidence = (title: string, found: string, artist = 'Wesley Safadão') =>
+    matchRelease({ kind: 'song', title, artist }, release(found, { artist }))?.confidence ?? 0
+  // A live chart entry plays the studio recording when that's all there is, and "Ao Vivo" is live
+  assert.ok(confidence('Devagarinho (Live)', 'Devagarinho') >= 0.85)
+  assert.ok(confidence('Devagarinho (Live)', 'Devagarinho') < SURE_MATCH)
+  assert.ok(confidence('Devagarinho (Live)', 'Devagarinho (Ao Vivo)') >= SURE_MATCH)
+  assert.ok(confidence('Devagarinho', 'Devagarinho (DJ Edit)') < SURE_MATCH)
+  assert.ok(confidence('Cuando No Era Cantante RMX', 'Cuando No Era Cantante (Remix)') >= SURE_MATCH)
+  // Film names and the like in brackets barely count; extra words in the title itself do
+  assert.ok(
+    confidence('Sunflower', 'Sunflower (Spider-Man: Into the Spider-Verse)', 'Post Malone & Swae Lee') >= SURE_MATCH
+  )
+  assert.ok(confidence('Bad', 'Bad Blood', 'Taylor Swift') < SURE_MATCH)
+  assert.equal(confidence('To To', 'Me to you, you to me', 'Lim Young Woong'), 0)
+})
+
+test('a number beside an artist name is still that artist', () => {
+  assert.notEqual(
+    scoreRelease(
+      { kind: 'song', title: "DEMON'S SHOT (feat. DEMONDICE)", artist: 'Aiobahn' },
+      release("DEMON'S SHOT", { artist: 'Aiobahn +81, DEMONDICE' })
+    ),
+    undefined
+  )
+})
+
+test("a title found only in another title's aside is another song", () => {
+  const confidence = (title: string, found: string, artist: string) =>
+    matchRelease({ kind: 'song', title, artist }, release(found, { artist }))?.confidence ?? 0
+  assert.equal(confidence('Echo', 'Kagaribito - Mizuiro Echo', 'Jin'), 0)
+  assert.equal(confidence('D-2', 'People Pt.2 (feat. IU)', 'Agust D'), 0)
+  // An upload that repeats the artist is still the song
+  assert.ok(confidence('Outro: Wings', 'BTS - Outro: Wings', 'BTS') >= SURE_MATCH)
+  // The chart's own aside missing: another recording, a close match
+  const original = confidence("Love Story (Taylor's Version)", 'Love Story', 'Taylor Swift')
+  assert.ok(original >= 0.85 && original < SURE_MATCH)
+  assert.ok(confidence("Love Story (Taylor's Version)", "Love Story (Taylor's Version)", 'Taylor Swift') >= SURE_MATCH)
 })

@@ -26,7 +26,6 @@ function subscribe(listener: () => void): () => void {
   }
 }
 
-/** One torrent's swarm numbers, while it's loaded. */
 export function useTorrentStats(infoHash: string | null | undefined): TorrentStats | undefined {
   return useSyncExternalStore(subscribe, () => (infoHash ? current[infoHash] : undefined))
 }

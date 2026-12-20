@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Album } from '../../../shared/types'
 import { formatBytes, formatSpeed, formatTime, plural } from '../format'
+import { isSingleSong } from '../songs'
 import type { Playlists } from '../usePlaylists'
 import type { Ratings } from '../useRatings'
 import { useTorrentStats } from '../useTorrentStats'
@@ -52,7 +53,7 @@ export function AlbumView({
         <div className="album__meta">
           <h1 className="album__title">{album.title}</h1>
           <p className="album__subtitle">
-            Album
+            {isSingleSong(album) ? 'Song' : 'Album'}
             {album.artist && (
               <>
                 {' '}
@@ -70,7 +71,7 @@ export function AlbumView({
               type="button"
               className="big-play"
               onClick={() => (albumIsCurrent ? onToggle() : onPlay(0))}
-              aria-label={albumIsCurrent && isPlaying ? 'Pause' : 'Play album'}
+              aria-label={albumIsCurrent && isPlaying ? 'Pause' : isSingleSong(album) ? 'Play song' : 'Play album'}
             >
               <Icon name={albumIsCurrent && isPlaying ? 'pause' : 'play'} size={32} />
             </button>

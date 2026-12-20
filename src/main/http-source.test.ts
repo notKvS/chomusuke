@@ -2,10 +2,11 @@ import assert from 'node:assert/strict'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { after, before, test } from 'node:test'
+import { HLS_MIME } from '../core/hls.ts'
 import type { HttpPlayable } from '../core/providers/types.ts'
 import { SourceError } from '../core/source.ts'
 import { HttpSource } from './http-source.ts'
-import { startStreamServer } from './stream-server.ts'
+import { type StreamableFile, startStreamServer } from './stream-server.ts'
 
 const ID = 'b'.repeat(40)
 const DATA = Buffer.from(Array.from({ length: 1000 }, (_, i) => i % 251))
@@ -13,6 +14,22 @@ const DATA = Buffer.from(Array.from({ length: 1000 }, (_, i) => i % 251))
 let upstream: http.Server
 let base = ''
 const seen: Array<{ url: string; range?: string; referer?: string; cookie?: string }> = []
+
+const PLAYLIST = [
+  '#EXTM3U',
+  '#EXT-X-VERSION:7',
+  '#EXT-X-TARGETDURATION:10',
+  '#EXT-X-PLAYLIST-TYPE:VOD',
+  '#EXT-X-MAP:URI="init.mp4"',
+  '#EXTINF:10.0,',
+  'seg1.m4s',
+  '#EXTINF:10.0,',
+  'seg2.m4s',
+  '#EXT-X-ENDLIST',
+  ''
+].join('\n')
+const NAMED_PLAYLIST = PLAYLIST.replace('init.mp4', 'init.bin').replace('seg1.m4s', 'a.aac')
+let stalePlaylists = 0
 
 before(async () => {
   upstream = http.createServer((req, res) => {
@@ -22,6 +39,45 @@ before(async () => {
       referer: req.headers.referer,
       cookie: req.headers.cookie
     })
+    if (req.url === '/hls/pl') {
+      res.writeHead(200, { 'Content-Type': 'application/vnd.apple.mpegurl' }).end(PLAYLIST)
+      return
+    }
+    if (req.url === '/hls/pl-typed') {
+      res.writeHead(200, { 'Content-Type': 'audio/mpegurl; charset=utf-8' }).end(PLAYLIST)
+      return
+    }
+    if (req.url === '/hls/pl-untyped') {
+      res.writeHead(200, { 'Content-Type': 'application/octet-stream' }).end(PLAYLIST)
+      return
+    }
+    if (req.url === '/hls/pl-named') {
+      res.writeHead(200, { 'Content-Type': 'application/vnd.apple.mpegurl' }).end(NAMED_PLAYLIST)
+      return
+    }
+    if (req.url === '/hls/pl-huge') {
+      res.writeHead(200, { 'Content-Type': 'application/vnd.apple.mpegurl' })
+      for (let i = 0; i < 20 && !res.destroyed; i++) res.write(Buffer.alloc(65_536, '#'))
+      res.end()
+      return
+    }
+    if (req.url === '/hls/pl-stale') {
+      // The first listing points at pieces whose signature has expired; later ones are fresh.
+      const piece = stalePlaylists++ === 0 ? '/stale/seg.m4s' : '/hls/seg.m4s'
+      res.writeHead(200, { 'Content-Type': 'application/vnd.apple.mpegurl' })
+      res.end(`#EXTM3U\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXTINF:10.0,\n${piece}\n#EXT-X-ENDLIST\n`)
+      return
+    }
+    if (req.url === '/stale/seg.m4s') {
+      if (req.headers.range === 'bytes=0-0') {
+        res
+          .writeHead(206, { 'Content-Range': `bytes 0-0/${DATA.length}`, 'Content-Length': 1 })
+          .end(DATA.subarray(0, 1))
+      } else {
+        res.writeHead(403).end()
+      }
+      return
+    }
     if (req.url === '/redirect') {
       res.writeHead(302, { Location: '/song.mp3' }).end()
       return
@@ -38,7 +94,7 @@ before(async () => {
       res.writeHead(200, { 'Content-Type': 'text/html', 'Content-Length': 4 }).end('<b/>')
       return
     }
-    const rangeable = req.url === '/song.mp3'
+    const rangeable = req.url === '/song.mp3' || req.url?.startsWith('/hls/')
     const match = rangeable ? /^bytes=(\d+)-(\d+)$/.exec(req.headers.range ?? '') : null
     if (match) {
       const [start, end] = [Number(match[1]), Math.min(Number(match[2]), DATA.length - 1)]
@@ -199,4 +255,201 @@ test('songInfo says what is needed to rate a track and find it again', () => {
   })
   assert.equal(http.songInfo(ID, 'nope'), undefined)
   assert.equal(http.songInfo('c'.repeat(40), album.tracks[0].key), undefined)
+})
+
+const hlsPlayable = (url: string, mime?: string): HttpPlayable => ({
+  ...playable([url]),
+  tracks: [{ title: 'Song 1', url, ...(mime ? { mime } : {}) }]
+})
+
+const text = async (file: StreamableFile | undefined): Promise<string> => {
+  assert.ok(file)
+  return (await bytes(file.createReadStream(0, file.length - 1))).toString()
+}
+
+test('serves a rewritten HLS playlist', async () => {
+  const http = source()
+  http.load(hlsPlayable(`${base}/hls/pl`, HLS_MIME))
+  const file = await http.resolveFile(ID, 0)
+  assert.ok(file)
+  assert.equal(file.mime, HLS_MIME)
+  const served = await text(file)
+  assert.equal(file?.length, Buffer.byteLength(served))
+  assert.deepEqual(
+    served.match(/http:\/\/127\.0\.0\.1:1\/media\/token\/[^"\s]+/g),
+    [0, 1, 2].map(n => `http://127.0.0.1:1/media/token/${ID}/0/${n}`)
+  )
+  assert.ok(served.includes('#EXT-X-MAP:URI="http://127.0.0.1:1/media/token/'))
+  assert.ok(!served.includes('seg1.m4s'))
+  // Ranged reads slice the rewritten text.
+  assert.equal((await bytes(file.createReadStream(0, 6))).toString(), '#EXTM3U')
+})
+
+test('detects HLS from the upstream type, or from the body', async () => {
+  for (const path of ['pl-typed', 'pl-untyped']) {
+    const http = source()
+    http.load(hlsPlayable(`${base}/hls/${path}`))
+    const file = await http.resolveFile(ID, 0)
+    assert.equal(file?.mime, HLS_MIME, path)
+    assert.ok((await text(file)).includes(`/media/token/${ID}/0/1`), path)
+  }
+})
+
+test('serves a piece with Range', async () => {
+  const http = source()
+  http.load(hlsPlayable(`${base}/hls/pl`, HLS_MIME))
+  const piece = await http.resolveFile(ID, 0, 1)
+  assert.ok(piece)
+  assert.equal(piece.mime, 'audio/mp4')
+  assert.equal(piece.length, DATA.length)
+  assert.deepEqual(await bytes(piece.createReadStream(2, 5)), DATA.subarray(2, 6))
+  assert.equal(seen.at(-1)?.url, '/hls/seg1.m4s')
+  assert.equal(seen.at(-1)?.range, 'bytes=2-5')
+  assert.equal(await http.resolveFile(ID, 0, 3), undefined)
+})
+
+test('the init map is always audio/mp4, segments get their type from the extension', async () => {
+  const http = source()
+  http.load(hlsPlayable(`${base}/hls/pl-named`, HLS_MIME))
+  assert.equal((await http.resolveFile(ID, 0, 0))?.mime, 'audio/mp4')
+  assert.equal((await http.resolveFile(ID, 0, 1))?.mime, 'audio/aac')
+})
+
+test('a piece of a track that is not HLS resolves to nothing', async () => {
+  const http = source()
+  http.load(playable([`${base}/song.mp3`]))
+  assert.equal(await http.resolveFile(ID, 0, 0), undefined)
+})
+
+test('re-fetches the playlist once when a piece is stale', async () => {
+  const http = source()
+  http.load(hlsPlayable(`${base}/hls/pl-stale`, HLS_MIME))
+  const piece = await http.resolveFile(ID, 0, 0)
+  assert.ok(piece)
+  assert.deepEqual(await bytes(piece.createReadStream(2, 5)), DATA.subarray(2, 6))
+  assert.equal(seen.filter(s => s.url === '/hls/pl-stale').length, 2)
+  assert.equal(seen.at(-1)?.url, '/hls/seg.m4s')
+})
+
+test('refuses a playlist over 1 MB while reading it', async () => {
+  const http = source()
+  http.load(hlsPlayable(`${base}/hls/pl-huge`, HLS_MIME))
+  await assert.rejects(
+    http.resolveFile(ID, 0),
+    (err: Error) => err instanceof SourceError && /too big/.test(err.message)
+  )
+})
+
+test('checks every piece like any other upstream link', async () => {
+  const strict = new HttpSource('http://127.0.0.1:1/media/token')
+  strict.load(hlsPlayable('https://cdn.example/pl.m3u8', HLS_MIME))
+  const original = globalThis.fetch
+  let calls = 0
+  globalThis.fetch = (() => {
+    calls++
+    throw new Error('the network must not be reached')
+  }) as typeof fetch
+  try {
+    for (const piece of ['https://10.0.0.1/seg.m4s', 'http://cdn.example/seg.m4s', 'https://u:p@cdn.example/seg.m4s']) {
+      strict.seedPlaylist(
+        ID,
+        0,
+        `#EXTM3U\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXTINF:1,\n${piece}\n`,
+        'https://cdn.example/pl.m3u8'
+      )
+      await assert.rejects(strict.resolveFile(ID, 0, 0), SourceError, piece)
+    }
+    assert.equal(calls, 0)
+  } finally {
+    globalThis.fetch = original
+  }
+})
+
+test('sign-in headers go to pieces on the playlist’s host but not to pieces on another host', async () => {
+  const cookies: Array<string | undefined> = []
+  const other = http.createServer((req, res) => {
+    cookies.push(req.headers.cookie)
+    res.writeHead(206, { 'Content-Range': `bytes 0-0/${DATA.length}`, 'Content-Length': 1 }).end(DATA.subarray(0, 1))
+  })
+  await new Promise<void>(resolve => other.listen(0, '127.0.0.1', resolve))
+  try {
+    const elsewhere = `http://127.0.0.1:${(other.address() as AddressInfo).port}`
+    const hls = source()
+    hls.load({
+      ...hlsPlayable(`${base}/hls/pl`, HLS_MIME),
+      tracks: [{ title: 'Song', url: `${base}/hls/pl-cross`, mime: HLS_MIME, headers: { Cookie: 'a=b', Referer: 'r' } }]
+    })
+    hls.seedPlaylist(
+      ID,
+      0,
+      `#EXTM3U\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXTINF:1,\n${base}/hls/seg1.m4s\n#EXTINF:1,\n${elsewhere}/seg2.m4s\n`,
+      `${base}/hls/pl-cross`
+    )
+    await hls.resolveFile(ID, 0, 0)
+    await hls.resolveFile(ID, 0, 1)
+    assert.equal(seen.findLast(s => s.url === '/hls/seg1.m4s')?.cookie, 'a=b')
+    assert.deepEqual(cookies, [undefined])
+  } finally {
+    other.closeAllConnections()
+    other.close()
+  }
+})
+
+test('pieces on the track’s origin get no sign-in headers when the playlist came from elsewhere', async () => {
+  const hls = source()
+  hls.load({
+    ...hlsPlayable(`${base}/hls/pl`, HLS_MIME),
+    tracks: [{ title: 'Song', url: `${base}/start`, mime: HLS_MIME, headers: { Cookie: 'a=b' } }]
+  })
+  // The playlist's final address (after a redirect) is on another origin than the track's.
+  hls.seedPlaylist(
+    ID,
+    0,
+    `#EXTM3U\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXTINF:1,\n${base}/hls/seg1.m4s\n`,
+    'http://127.0.0.1:1/p.m3u8'
+  )
+  await hls.resolveFile(ID, 0, 0)
+  const asked = seen.findLast(s => s.url === '/hls/seg1.m4s')
+  assert.ok(asked)
+  assert.equal(asked.cookie, undefined)
+})
+
+test('pieces get no sign-in headers when the track’s URL redirected to a playlist on another host', async () => {
+  const cookies: Array<string | undefined> = []
+  const other = http.createServer((req, res) => {
+    if (req.url === '/pl.m3u8') {
+      res
+        .writeHead(200, { 'Content-Type': HLS_MIME })
+        .end('#EXTM3U\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXTINF:1,\nseg.m4s\n#EXT-X-ENDLIST\n')
+      return
+    }
+    cookies.push(req.headers.cookie)
+    res.writeHead(206, { 'Content-Range': `bytes 0-0/${DATA.length}`, 'Content-Length': 1 }).end(DATA.subarray(0, 1))
+  })
+  await new Promise<void>(resolve => other.listen(0, '127.0.0.1', resolve))
+  const elsewhere = `http://127.0.0.1:${(other.address() as AddressInfo).port}`
+  const home = http.createServer((_req, res) => res.writeHead(302, { Location: `${elsewhere}/pl.m3u8` }).end())
+  await new Promise<void>(resolve => home.listen(0, '127.0.0.1', resolve))
+  try {
+    const hls = source()
+    hls.load({
+      ...hlsPlayable(`${base}/hls/pl`, HLS_MIME),
+      tracks: [
+        {
+          title: 'Song',
+          url: `http://127.0.0.1:${(home.address() as AddressInfo).port}/start`,
+          mime: HLS_MIME,
+          headers: { Cookie: 'a=b', Authorization: 'Bearer t' }
+        }
+      ]
+    })
+    assert.ok((await text(await hls.resolveFile(ID, 0))).includes(`/media/token/${ID}/0/0`))
+    await hls.resolveFile(ID, 0, 0)
+    assert.deepEqual(cookies, [undefined])
+  } finally {
+    for (const server of [home, other]) {
+      server.closeAllConnections()
+      server.close()
+    }
+  }
 })

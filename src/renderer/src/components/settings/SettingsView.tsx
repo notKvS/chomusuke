@@ -20,7 +20,6 @@ const SECTIONS: Array<[SettingsSection, string]> = [
   ['updates', 'Updates']
 ]
 
-/** Every setting in one place, one section at a time. */
 export function SettingsView({
   section,
   onSection,

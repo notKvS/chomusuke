@@ -10,12 +10,10 @@ interface CardProps {
   subtitle: ReactNode
   subtitleText?: string
   badge?: string
-  /** Short labels from the source (format, licence, genre…) */
   tags?: string[]
   onOpen: (autoplay: boolean) => void
 }
 
-/** Square album card: click opens the album, the hover play button starts it. */
 export function Card({ artwork, title, subtitle, subtitleText, badge, tags, onOpen }: CardProps) {
   const chips = (tags ?? []).filter(tag => tag !== badge)
   return (

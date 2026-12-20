@@ -48,6 +48,22 @@ test('stream results need a title and an id, and the id is the only locator kept
   assert.throws(() => sanitizeStreamResults({ not: 'a list' }, manifest))
 })
 
+test('a result marked as a song stays one; anything else is an album', () => {
+  const albums = sanitizeStreamResults(
+    [
+      { id: 's', title: 'Song', kind: 'song' },
+      { id: 'a', title: 'Album', kind: 'album' },
+      { id: 'x', title: 'Odd', kind: 'playlist' },
+      { id: 'n', title: 'Unmarked' }
+    ],
+    manifest
+  )
+  assert.deepEqual(
+    albums.map(a => a.kind),
+    ['song', undefined, undefined, undefined]
+  )
+})
+
 test('tracks must be https on a declared host; headers are limited to the allow-list', () => {
   const album = sanitizeStreamAlbum(
     {
@@ -85,6 +101,20 @@ test('tracks must be https on a declared host; headers are limited to the allow-
   assert.equal(notAudio.duration, undefined)
   assert.throws(() => sanitizeStreamAlbum({ tracks: [{ title: 'x', url: 'https://evil.example.net/x' }] }, manifest))
   assert.throws(() => sanitizeStreamAlbum({ title: 'no tracks' }, manifest))
+})
+
+test('the HLS mime survives (lower-cased) but other non-audio types are dropped', () => {
+  const album = sanitizeStreamAlbum(
+    {
+      tracks: [
+        { title: 'Playlist', url: 'https://media.example.org/a.m3u8', mime: 'Application/vnd.apple.mpegurl' },
+        { title: 'Json', url: 'https://media.example.org/b.json', mime: 'application/json' }
+      ]
+    },
+    manifest
+  )
+  assert.equal(album.tracks[0].mime, 'application/vnd.apple.mpegurl')
+  assert.equal(album.tracks[1].mime, undefined)
 })
 
 function fakeRuntime(): PluginRuntime & { calls: Array<[string, unknown]> } {

@@ -53,8 +53,6 @@
     display: none;
   }
 
-  /* ---------- Settings: plugin rows ---------- */
-
   /* The desktop row is one line (grip, icon, text, Test, edit, delete, switch), which leaves the text a few
      characters at phone width. Here the text takes the first line with the icon and the buttons go below it. */
   .mobile-app .source-row {
@@ -83,8 +81,6 @@
     max-height: calc(100dvh - 2rem);
     overflow-y: auto;
   }
-
-  /* ---------- Top bar ---------- */
 
   .m-topbar {
     position: relative;
@@ -143,8 +139,6 @@
   .m-topbar__search input::placeholder {
     color: var(--text-3);
   }
-
-  /* ---------- Mini player ---------- */
 
   .mini-player {
     position: absolute;
@@ -220,8 +214,6 @@
     width: 3rem;
     height: 3rem;
   }
-
-  /* ---------- Tabs ---------- */
 
   .tabbar {
     position: absolute;
@@ -347,13 +339,9 @@
     }
   }
 
-  /* ---------- Toast ---------- */
-
   .mobile-app .toast {
     bottom: calc(var(--m-stack-top) + 0.75rem);
   }
-
-  /* ---------- Library tab ---------- */
 
   .m-library__list {
     margin: 0 0 1.5rem;
@@ -409,8 +397,6 @@
     margin-bottom: 0.5rem;
     font-size: 1.25rem;
   }
-
-  /* ---------- Now Playing ---------- */
 
   .now-playing {
     position: fixed;

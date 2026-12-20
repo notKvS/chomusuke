@@ -3,7 +3,6 @@
 
 import type { PluginFrameLike } from './host.ts'
 
-/** Adds the frame to the page, connects the port, and passes on what the frame relays as `(key, message)`. */
 export function openPluginFrame(onMessage: (key: string, message: unknown) => void): Promise<PluginFrameLike> {
   return new Promise(resolve => {
     const iframe = document.createElement('iframe')

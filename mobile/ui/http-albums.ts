@@ -1,3 +1,4 @@
+import { HLS_MIME } from '../../src/core/hls.ts'
 import { extensionOf, httpAlbum, httpSongInfo, MIME_BY_EXTENSION } from '../../src/core/http-album.ts'
 import { logger } from '../../src/core/log.ts'
 import type { HttpPlayable, HttpTrack } from '../../src/core/providers/types.ts'
@@ -9,9 +10,9 @@ const log = logger('http-albums')
 
 const MAX_ALBUMS = 50
 
-/** What `http_album` in the Rust engine accepts as a type: audio or image, never svg (it can carry script). */
+/** What `http_album` in the Rust engine accepts as a type: audio or image, never svg (it can carry script), or HLS. */
 const acceptable = (mime: string | undefined): mime is string =>
-  mime !== undefined && /^(audio|image)\/[a-z0-9.+-]+$/.test(mime) && mime !== 'image/svg+xml'
+  mime !== undefined && (mime === HLS_MIME || (/^(audio|image)\/[a-z0-9.+-]+$/.test(mime) && mime !== 'image/svg+xml'))
 
 /** A plugin's mime may be upper case or carry parameters (`audio/mpeg; codecs=mp3`): reduce it to the bare type. */
 const bareType = (mime: string | undefined): string | undefined => mime?.split(';')[0].trim().toLowerCase()
@@ -60,7 +61,6 @@ export class PhoneHttpSource {
     return album
   }
 
-  /** What's needed to rate a track and find it again later (the counterpart of PhoneTorrents.songInfo). */
   songInfo(infoHash: string, key: string): Omit<SongRef, 'id' | 'fingerprint'> | undefined {
     const loaded = this.albums.get(infoHash)
     return loaded && httpSongInfo(loaded.album, loaded.origin, key)

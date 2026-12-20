@@ -3,14 +3,13 @@ import type { ExploreOverview, ProviderSection, SearchAlbum, SearchResults, Sear
 import { sha256Hex } from '../hash.ts'
 import { logger } from '../log.ts'
 import { SourceError } from '../source.ts'
-import { type ChartWanted, chartQueries, chartRef, rankReleases, wantedFromRef } from './chart-match.ts'
+import { type ChartWanted, chartQueries, chartRef, rankReleases, SURE_MATCH, wantedFromRef } from './chart-match.ts'
 import { TorznabError } from './torznab.ts'
 import type { MusicProvider, Playable, ProviderAlbum, ProviderResults } from './types.ts'
 
 const log = logger('search')
 
 const PROVIDER_TIMEOUT_MS = 25_000
-/** How long a chart shelf waits for missing covers before showing what it has. */
 const COVERS_TIMEOUT_MS = 8000
 const MAX_REMEMBERED_RESULTS = 5000
 const RESULT_ID = /^[a-z0-9-]{1,40}:[a-f0-9]{24}$/
@@ -24,7 +23,9 @@ export const MAX_PAGE = 20
 
 type Candidate = { provider: MusicProvider; album: ProviderAlbum }
 
-/** Adds covers to chart entries that came without one (see covers.ts). */
+const percent = (confidence: number | undefined): string =>
+  confidence === undefined ? 'no match' : `${Math.round(confidence * 100)}%`
+
 export type CoverFill = (albums: ProviderAlbum[], signal: AbortSignal) => Promise<ProviderAlbum[]>
 
 /**
@@ -120,7 +121,7 @@ export class ProviderRegistry {
   }
 
   /** The Explore page: the enabled charts with their categories, and whether a provider is on to play them. */
-  explore(): ExploreOverview {
+  explore(): Omit<ExploreOverview, 'deviceCountry'> {
     return {
       charts: this.chartProviders()
         .filter(p => p.browse && p.categories?.length)
@@ -237,7 +238,6 @@ export class ProviderRegistry {
     return this.torrentProviders().filter(p => (p.delivery ?? 'torrent') === delivery)
   }
 
-  /** An enabled song provider by id. */
   provider(id: string): MusicProvider | undefined {
     return this.torrentProviders().find(p => p.id === id)
   }
@@ -255,8 +255,9 @@ export class ProviderRegistry {
   }
 
   /**
-   * Plays a chart entry: searches the torrent providers (one query at a time, stopping at the first that finds a
-   * match), then opens the best-ranked releases until one works. Songs also say which track to start with.
+   * Plays a chart entry: searches the torrent providers with every query at once, stops waiting as soon as one finds
+   * a sure match, and otherwise takes the best of everything found (a close match before a loose one). Then opens the
+   * best-ranked releases until one works. Songs also say which track to start with.
    */
   async findRelease(wanted: ChartWanted, signal?: AbortSignal): Promise<Playable> {
     const providers = this.torrentProviders()
@@ -265,15 +266,36 @@ export class ProviderRegistry {
       throw new SourceError(`Turn on a plugin (Settings → Plugins) to play ${what}.`)
     }
     log.info(`finding a release for the chart ${wanted.kind} ${what}`)
-    let ranked: Candidate[] = []
-    for (const query of chartQueries(wanted)) {
-      const found = await this.searchAll(providers, query, signal)
-      ranked = rankReleases(wanted, found)
-      log.debug(`chart query “${query}”: ${found.length} found, ${ranked.length} match`)
-      if (ranked.length > 0 || signal?.aborted) break
-    }
-    for (const { provider, album } of ranked.slice(0, CHART_ATTEMPTS)) {
-      log.info(`trying “${album.title}” from ${provider.id}`)
+    const queries = chartQueries(wanted)
+    const stop = new AbortController()
+    const searching = signal ? AbortSignal.any([signal, stop.signal]) : stop.signal
+    const found: Candidate[] = []
+    const seen = new Set<string>()
+    await new Promise<void>(resolve => {
+      let pending = queries.length
+      if (pending === 0) resolve()
+      for (const query of queries) {
+        void this.searchAll(providers, query, searching)
+          .then(results => {
+            const fresh = results.filter(({ provider, album }) => {
+              const key = `${provider.id}\n${album.ref}`
+              return !seen.has(key) && Boolean(seen.add(key))
+            })
+            found.push(...fresh)
+            const best = rankReleases(wanted, found)[0]
+            log.debug(`chart query “${query}”: ${results.length} found, best so far ${percent(best?.confidence)}`)
+            if (best && best.confidence >= SURE_MATCH) resolve()
+          })
+          .finally(() => {
+            pending -= 1
+            if (pending === 0) resolve()
+          })
+      }
+    })
+    stop.abort()
+    const ranked = rankReleases(wanted, found)
+    for (const { provider, album, confidence } of ranked.slice(0, CHART_ATTEMPTS)) {
+      log.info(`trying “${album.title}” from ${provider.id} (${percent(confidence)} sure)`)
       try {
         const playable = await provider.open(album, signal)
         return {
@@ -307,7 +329,8 @@ export class ProviderRegistry {
     settled.forEach((outcome, index) => {
       const provider = providers[index]
       if (outcome.status === 'rejected') {
-        log.warn(`${provider.name} (${provider.id}) failed while looking for “${query}”:`, outcome.reason)
+        if (!signal?.aborted)
+          log.warn(`${provider.name} (${provider.id}) failed while looking for “${query}”:`, outcome.reason)
         return
       }
       for (const album of [...outcome.value.albums, ...outcome.value.songs.map(song => song.album)]) {
@@ -342,7 +365,6 @@ export class ProviderRegistry {
   }
 }
 
-/** Runs one provider call, logging how long it took and how it failed. */
 async function timed<T>(what: string, call: () => Promise<T>): Promise<T> {
   const started = performance.now()
   const took = () => `${Math.round(performance.now() - started)} ms`
@@ -363,7 +385,6 @@ function userMessage(err: unknown, name: string): string {
   return `Couldn't reach ${name}.`
 }
 
-/** Page numbers from the renderer: whole numbers from 1 to MAX_PAGE. */
 function validPage(page: unknown): number {
   if (typeof page !== 'number' || !Number.isInteger(page) || page < 1 || page > MAX_PAGE)
     throw new SourceError('That page isn’t available.')

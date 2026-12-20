@@ -31,6 +31,5 @@ export interface IpcDeps {
   pluginRuntime: (manifest: PluginManifest, code: string, codeSha256: string) => PluginHost
   /** Builds the providers from the enabled settings, after a plugin's settings change. */
   rebuildProviders: () => void
-  /** Updates from GitHub releases. */
   updater: Updater
 }

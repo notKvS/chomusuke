@@ -4,7 +4,6 @@ import { Icon } from '../../../src/renderer/src/components/Icon'
 import { usePlaybackTime } from '../../../src/renderer/src/playbackTime'
 import type { Player } from '../../../src/renderer/src/usePlayer'
 
-/** The playing track above the tabs, with play/pause and a progress line; tapping it opens Now Playing. */
 export function MiniPlayer({ player, onOpen }: { player: Player; onOpen: () => void }) {
   const { state, track } = player
   const { currentTime } = usePlaybackTime(player.time)

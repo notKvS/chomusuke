@@ -8,7 +8,6 @@ export interface TrackRating {
   exact: boolean
 }
 
-/** Liked/disliked songs, looked up by exact file first and then by artist + title across torrents. */
 export function useRatings() {
   const [songs, setSongs] = useState<RatedSong[]>([])
 

@@ -33,7 +33,6 @@ export interface ProxyDeps {
   userAgent: string
   /** Cookies for a plugin that signs in; null for the rest, which keep none. */
   jar: CookieJar | null
-  /** How long one request may take before it is cut off; tests shorten it. */
   timeoutMs?: number
 }
 

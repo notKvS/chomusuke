@@ -70,7 +70,6 @@ export function parseListing(html: string): Row[] {
   })
 }
 
-/** The magnet link on a topic page (members only). */
 export function parseMagnet(html: string): string | undefined {
   const href = /href="(magnet:\?xt=urn:btih:[^"]+)"/i.exec(html)?.[1]
   return href?.replace(/&amp;/g, '&')

@@ -9,7 +9,6 @@ import { handle } from './guard.ts'
 
 const log = logger('sources')
 
-/** Managing sources: Torznab indexers, plugins installed from a repository, and testing either. */
 export function register(deps: IpcDeps): void {
   const { assertTrustedSender, api, settings, pluginRuntime, rebuildProviders, mainWindow } = deps
   const plugins = createPluginsApi({ settings, rebuildProviders, pluginRuntime })

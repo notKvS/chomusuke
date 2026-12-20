@@ -52,7 +52,6 @@ function layout(kind: Kind, count: number) {
   })
 }
 
-/** The particle layer behind the app. `count` particles of one kind; the reduced-motion stylesheet hides it. */
 export function Particles({ kind, count }: { kind: Kind; count: number }) {
   const list = useMemo(() => layout(kind, count), [kind, count])
   const { motion } = KINDS[kind]

@@ -14,6 +14,7 @@ import { ProviderRegistry } from '../../src/core/providers/registry.ts'
 import { ProviderSettingsStore, type SecretBox } from '../../src/core/providers/settings.ts'
 import { RatingsStore } from '../../src/core/ratings.ts'
 import { createSimilarSongs } from '../../src/core/similar.ts'
+import { regionOf } from '../../src/renderer/src/components/explore-choice.ts'
 import type { ChomusukeApi, LibraryView, TorrentStats, UpdateState } from '../../src/shared/types.ts'
 import { PhoneHttpSource } from './http-albums.ts'
 import { openPluginFrame } from './plugins/frame.ts'
@@ -26,7 +27,6 @@ const log = logger('app')
 const STATS_INTERVAL_MS = 2000
 const NOT_YET = { ok: false as const, error: 'Not available on the phone yet.' }
 
-// Nothing is kept or seeded on the phone yet.
 const EMPTY_LIBRARY: LibraryView = {
   sharing: {
     enabled: false,
@@ -44,7 +44,7 @@ const EMPTY_LIBRARY: LibraryView = {
   session: { uploaded: 0, uploadSpeed: 0 }
 }
 
-/** Fixture builds (`--features fixture`) answer with the magnet of their offline album; normal builds error. */
+/** Only fixture builds (`--features fixture`) have this command; normal builds error. */
 async function fixtureMagnet(): Promise<string | undefined> {
   try {
     return await invoke<string>('fixture_magnet')
@@ -53,7 +53,6 @@ async function fixtureMagnet(): Promise<string | undefined> {
   }
 }
 
-/** The player's API on the phone: core over the Rust engine, with what the phone can't do yet stubbed out. */
 export async function createPhoneApi({
   dataDir,
   secretBox
@@ -114,7 +113,8 @@ export async function createPhoneApi({
     rebuildProviders,
     touchAlbum: async () => {},
     // LRCLIB asks apps to say who they are.
-    userAgent: `Chomusuke/${version} (https://github.com/notKvS/chomusuke)`
+    userAgent: `Chomusuke/${version} (https://github.com/notKvS/chomusuke)`,
+    deviceCountry: regionOf(navigator.language)
   })
 
   const { importPlugins, setPluginOptions, testPlugin } = createPluginsApi({

@@ -4,22 +4,28 @@
 // plugins, so nothing here trusts them: https only, no odd port or user info, public addresses only on every hop,
 // at most 5 redirects, no sign-in details sent to another origin, audio and image types only.
 //
-// Unlike the desktop there is no probing or caching: the player's Range goes through and the upstream's 200 or 206
-// comes back as it is. ExoPlayer skips the bytes itself when a server ignores Range.
+// Unlike the desktop there is no probing or caching of files: the player's Range goes through and the upstream's 200 or
+// 206 comes back as it is. ExoPlayer skips the bytes itself when a server ignores Range.
+//
+// A track that is an HLS playlist (hls.rs) is the one thing cached: its pieces are fetched like audio files, one request
+// each, through the same checks. The player gets the playlist with every piece pointing back at this server.
 use std::{
-    collections::VecDeque,
+    collections::{HashMap, VecDeque},
     net::{IpAddr, Ipv4Addr, SocketAddr},
     sync::{Arc, Mutex},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use axum::{
-    body::Body,
+    body::{Body, Bytes},
     http::{HeaderName, HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
 };
+use futures_util::{StreamExt, stream};
 use reqwest::{Url, redirect};
 use serde::Deserialize;
+
+use crate::hls::{self, HLS_MIME, MAX_PLAYLIST_BYTES, Playlist};
 
 const MAX_ALBUMS: usize = 50;
 /// 500 tracks and a cover.
@@ -28,6 +34,7 @@ const MAX_REDIRECTS: usize = 5;
 const MAX_HEADER_VALUE: usize = 2000;
 /// Waiting for the server to start answering; the body itself can take as long as the song plays.
 const HEADERS_TIMEOUT: Duration = Duration::from_secs(20);
+const PLAYLIST_TTL: Duration = Duration::from_secs(10 * 60);
 /// The only request headers a plugin may attach to its tracks.
 const TRACK_HEADERS: [&str; 6] = [
     "user-agent",
@@ -57,7 +64,6 @@ impl Policy {
     }
 }
 
-/// One audio file (or the cover) of an album, as the page registers it.
 #[derive(Clone, Deserialize)]
 pub struct HttpFile {
     pub url: String,
@@ -67,10 +73,21 @@ pub struct HttpFile {
     pub mime: String,
 }
 
+struct CachedPlaylist {
+    at: Instant,
+    playlist: Playlist,
+    /// Where the playlist came from (after redirects): a piece gets the track's sign-in details only on this origin.
+    origin: String,
+    /// Piece 0 is the EXT-X-MAP (the init segment), whatever its file extension says.
+    map_first: bool,
+}
+
 /// The albums the page opened, newest last, at most [`MAX_ALBUMS`].
 pub struct HttpAlbums {
     policy: Policy,
     albums: Mutex<VecDeque<(String, Arc<Vec<HttpFile>>)>>,
+    /// The playlists of HLS tracks, by album and file index; they go when their album does.
+    playlists: Mutex<HashMap<(String, usize), Arc<CachedPlaylist>>>,
 }
 
 impl HttpAlbums {
@@ -78,6 +95,7 @@ impl HttpAlbums {
         HttpAlbums {
             policy,
             albums: Mutex::new(VecDeque::new()),
+            playlists: Mutex::new(HashMap::new()),
         }
     }
 
@@ -95,11 +113,47 @@ impl HttpAlbums {
         }
         let mut albums = self.albums.lock().unwrap_or_else(|e| e.into_inner());
         albums.retain(|(known, _)| *known != id);
+        // The files may differ from the album this replaces, and so may the playlists.
+        self.forget_playlists(&id);
         albums.push_back((id, Arc::new(files)));
-        if albums.len() > MAX_ALBUMS {
-            albums.pop_front();
+        if albums.len() > MAX_ALBUMS
+            && let Some((evicted, _)) = albums.pop_front()
+        {
+            self.forget_playlists(&evicted);
         }
         Ok(())
+    }
+
+    fn forget_playlists(&self, id: &str) {
+        let mut playlists = self.playlists.lock().unwrap_or_else(|e| e.into_inner());
+        playlists.retain(|(known, _), _| known != id);
+    }
+
+    fn cached(&self, id: &str, index: usize) -> Option<Arc<CachedPlaylist>> {
+        let playlists = self.playlists.lock().unwrap_or_else(|e| e.into_inner());
+        playlists.get(&(id.to_owned(), index)).cloned()
+    }
+
+    fn store(&self, id: &str, index: usize, playlist: Playlist, url: &Url) -> Arc<CachedPlaylist> {
+        let cached = Arc::new(CachedPlaylist {
+            at: Instant::now(),
+            map_first: playlist
+                .lines
+                .iter()
+                .any(|line| line.trim().starts_with("#EXT-X-MAP:")),
+            playlist,
+            origin: url.origin().ascii_serialization(),
+        });
+        let mut playlists = self.playlists.lock().unwrap_or_else(|e| e.into_inner());
+        playlists.insert((id.to_owned(), index), cached.clone());
+        cached
+    }
+
+    /// Tests only: puts a playlist in place as if the track's URL had served it from `playlist_url`.
+    #[cfg(test)]
+    fn seed_playlist(&self, id: &str, index: usize, text: &str, playlist_url: &str) {
+        let url = Url::parse(playlist_url).unwrap();
+        self.store(id, index, hls::parse(text, &url).unwrap(), &url);
     }
 
     fn file(&self, id: &str, index: usize) -> Option<HttpFile> {
@@ -119,26 +173,167 @@ impl HttpAlbums {
     }
 
     /// Answers the player's request for one file: the upstream's 200 or 206 with its body streamed through, 404 for a
-    /// file nobody registered and 502 for everything the upstream or the checks refuse.
-    pub async fn serve(&self, id: &str, index: usize, range: Option<&str>) -> Response {
+    /// file nobody registered and 502 for everything the upstream or the checks refuse. A file that is an HLS playlist
+    /// is answered with the playlist, its pieces rewritten to `<base>/<id>/<index>/<n>` (see [`Self::serve_part`]).
+    pub async fn serve(&self, base: &str, id: &str, index: usize, range: Option<&str>) -> Response {
         let Some(file) = self.file(id, index) else {
             return StatusCode::NOT_FOUND.into_response();
         };
+        if file.mime == HLS_MIME || self.cached(id, index).is_some() {
+            return self.serve_playlist(base, id, index, &file).await;
+        }
         let range = range.and_then(|r| HeaderValue::from_str(r).ok());
-        match self.fetch(&file, range).await {
-            Some(res) => relay(res, &file.mime),
+        let Some(mut res) = self.fetch(&file, range).await else {
+            return StatusCode::BAD_GATEWAY.into_response();
+        };
+        let served = bare_type(&res);
+        // The upstream may turn out to serve a playlist where the plugin promised audio.
+        if served.as_deref().is_some_and(hls::is_hls_type) {
+            return self.serve_playlist(base, id, index, &file).await;
+        }
+        let mut head = Vec::new();
+        if res.status() == StatusCode::OK && !served.as_deref().is_some_and(is_media_type) {
+            head = first_bytes(&mut res).await;
+            if head.concat().starts_with(b"#EXTM3U") {
+                return self.serve_playlist(base, id, index, &file).await;
+            }
+        }
+        relay(res, &file.mime, head)
+    }
+
+    /// Answers the player's request for one piece of an HLS track's playlist: the upstream's 200 or 206 with the
+    /// piece's type fixed by us, 404 for a piece that isn't in the playlist and 502 for everything refused.
+    pub async fn serve_part(
+        &self,
+        id: &str,
+        index: usize,
+        part: usize,
+        range: Option<&str>,
+    ) -> Response {
+        let Some(file) = self.file(id, index) else {
+            return StatusCode::NOT_FOUND.into_response();
+        };
+        // Only a playlist has pieces: the page said so, or an earlier request found it out.
+        if file.mime != HLS_MIME && self.cached(id, index).is_none() {
+            return StatusCode::NOT_FOUND.into_response();
+        }
+        let Some(mut cached) = self.playlist(id, index, &file, false).await else {
+            return StatusCode::BAD_GATEWAY.into_response();
+        };
+        let Some(mut url) = cached.playlist.pieces.get(part).cloned() else {
+            return StatusCode::NOT_FOUND.into_response();
+        };
+        let range = range.and_then(|r| HeaderValue::from_str(r).ok());
+        let mut res = self.fetch_piece(&file, &cached, &url, range.clone()).await;
+        // A link that has gone stale (signed URLs expire): learn it again from the playlist, once.
+        if res.as_ref().is_some_and(|res| {
+            matches!(
+                res.status(),
+                StatusCode::FORBIDDEN | StatusCode::NOT_FOUND | StatusCode::GONE
+            )
+        }) {
+            let Some(fresh) = self.playlist(id, index, &file, true).await else {
+                return StatusCode::BAD_GATEWAY.into_response();
+            };
+            if let Some(next) = fresh.playlist.pieces.get(part) {
+                url = next.clone();
+            }
+            cached = fresh;
+            res = self.fetch_piece(&file, &cached, &url, range).await;
+        }
+        match res {
+            Some(res) => {
+                let mime = if part == 0 && cached.map_first {
+                    "audio/mp4"
+                } else {
+                    hls::piece_mime(&url)
+                };
+                relay_as(res, mime, Vec::new())
+            }
             None => StatusCode::BAD_GATEWAY.into_response(),
         }
     }
 
-    /// One GET that follows redirects by hand, so every hop is checked. `None` when a hop is refused or fails.
+    async fn serve_playlist(
+        &self,
+        base: &str,
+        id: &str,
+        index: usize,
+        file: &HttpFile,
+    ) -> Response {
+        let Some(cached) = self.playlist(id, index, file, false).await else {
+            return StatusCode::BAD_GATEWAY.into_response();
+        };
+        let text = hls::rewrite(&cached.playlist, |n| format!("{base}/{id}/{index}/{n}"));
+        Response::builder()
+            .header(header::CONTENT_TYPE, HLS_MIME)
+            .header(header::CONTENT_LENGTH, text.len())
+            .body(Body::from(text))
+            .unwrap_or_else(|_| StatusCode::BAD_GATEWAY.into_response())
+    }
+
+    /// The track's playlist: the cached one while it is fresh, otherwise (or when `force`d) fetched and parsed again.
+    /// `None` when the upstream or the playlist is refused.
+    async fn playlist(
+        &self,
+        id: &str,
+        index: usize,
+        file: &HttpFile,
+        force: bool,
+    ) -> Option<Arc<CachedPlaylist>> {
+        if !force
+            && let Some(cached) = self
+                .cached(id, index)
+                .filter(|c| c.at.elapsed() < PLAYLIST_TTL)
+        {
+            return Some(cached);
+        }
+        let mut res = self.fetch(file, None).await?;
+        if res.status() != StatusCode::OK {
+            return None;
+        }
+        let text = read_playlist(&mut res).await?;
+        // Relative addresses are the playlist's own, wherever the redirects led.
+        let url = res.url().clone();
+        let playlist = hls::parse(&text, &url).ok()?;
+        Some(self.store(id, index, playlist, &url))
+    }
+
+    /// One piece, with the track's headers where they belong: Cookie and Authorization only go to a piece on the origin
+    /// of both the track and the playlist.
+    async fn fetch_piece(
+        &self,
+        file: &HttpFile,
+        cached: &CachedPlaylist,
+        url: &Url,
+        range: Option<HeaderValue>,
+    ) -> Option<reqwest::Response> {
+        let mut headers = request_headers(&file.headers);
+        let piece = url.origin().ascii_serialization();
+        let track = Url::parse(&file.url).ok()?.origin().ascii_serialization();
+        if piece != track || piece != cached.origin {
+            headers.remove(header::COOKIE);
+            headers.remove(header::AUTHORIZATION);
+        }
+        self.get(url.clone(), headers, range).await
+    }
+
     async fn fetch(
         &self,
         file: &HttpFile,
         range: Option<HeaderValue>,
     ) -> Option<reqwest::Response> {
-        let mut url = Url::parse(&file.url).ok()?;
-        let mut headers = request_headers(&file.headers);
+        let url = Url::parse(&file.url).ok()?;
+        self.get(url, request_headers(&file.headers), range).await
+    }
+
+    /// One GET that follows redirects by hand, so every hop is checked. `None` when a hop is refused or fails.
+    async fn get(
+        &self,
+        mut url: Url,
+        mut headers: header::HeaderMap,
+        range: Option<HeaderValue>,
+    ) -> Option<reqwest::Response> {
         if let Some(range) = range {
             headers.insert(header::RANGE, range);
         }
@@ -187,24 +382,31 @@ impl HttpAlbums {
     }
 }
 
-/// The upstream's 200 or 206 as the player gets it; anything else is a 502.
-fn relay(res: reqwest::Response, fallback_mime: &str) -> Response {
-    let status = res.status();
-    if status != StatusCode::OK && status != StatusCode::PARTIAL_CONTENT {
-        return StatusCode::BAD_GATEWAY.into_response();
-    }
-    // Only audio and image types are passed on: never html or script from a server.
-    let served = res
-        .headers()
+fn bare_type(res: &reqwest::Response) -> Option<String> {
+    res.headers()
         .get(header::CONTENT_TYPE)
         .and_then(|v| v.to_str().ok())
         .and_then(|v| v.split(';').next())
         .map(|v| v.trim().to_ascii_lowercase())
-        .filter(|v| is_media_type(v));
-    let mut out = Response::builder().status(status).header(
-        header::CONTENT_TYPE,
-        served.as_deref().unwrap_or(fallback_mime),
-    );
+}
+
+/// The upstream's 200 or 206 as the player gets it, `head` (what was already read off the start of its body) first;
+/// anything else is a 502.
+fn relay(res: reqwest::Response, fallback_mime: &str, head: Vec<Bytes>) -> Response {
+    // Only audio and image types are passed on: never html or script from a server.
+    let served = bare_type(&res).filter(|v| is_media_type(v));
+    relay_as(res, served.as_deref().unwrap_or(fallback_mime), head)
+}
+
+/// Like [`relay`], with the type fixed by us (HLS pieces) instead of the upstream's.
+fn relay_as(res: reqwest::Response, mime: &str, head: Vec<Bytes>) -> Response {
+    let status = res.status();
+    if status != StatusCode::OK && status != StatusCode::PARTIAL_CONTENT {
+        return StatusCode::BAD_GATEWAY.into_response();
+    }
+    let mut out = Response::builder()
+        .status(status)
+        .header(header::CONTENT_TYPE, mime);
     for name in [
         header::CONTENT_LENGTH,
         header::CONTENT_RANGE,
@@ -215,8 +417,44 @@ fn relay(res: reqwest::Response, fallback_mime: &str) -> Response {
         }
     }
     // Dropping the body, as the player does on a seek, drops the upstream request.
-    out.body(Body::from_stream(res.bytes_stream()))
+    let body = stream::iter(head.into_iter().map(Ok)).chain(res.bytes_stream());
+    out.body(Body::from_stream(body))
         .unwrap_or_else(|_| StatusCode::BAD_GATEWAY.into_response())
+}
+
+/// Reads the start of the body (at least 7 bytes if there are that many), to tell a playlist from audio. What was
+/// read is handed back to go in front of the rest.
+async fn first_bytes(res: &mut reqwest::Response) -> Vec<Bytes> {
+    let mut head = Vec::new();
+    let mut len = 0;
+    while len < 7 {
+        match res.chunk().await {
+            Ok(Some(chunk)) => {
+                len += chunk.len();
+                head.push(chunk);
+            }
+            _ => break,
+        }
+    }
+    head
+}
+
+/// The playlist text; a body over the cap is refused as it comes in, before it is all in memory.
+async fn read_playlist(res: &mut reqwest::Response) -> Option<String> {
+    if res
+        .content_length()
+        .is_some_and(|n| n > MAX_PLAYLIST_BYTES as u64)
+    {
+        return None;
+    }
+    let mut body = Vec::new();
+    while let Some(chunk) = res.chunk().await.ok()? {
+        if body.len() + chunk.len() > MAX_PLAYLIST_BYTES {
+            return None;
+        }
+        body.extend_from_slice(&chunk);
+    }
+    Some(String::from_utf8_lossy(&body).into_owned())
 }
 
 /// Same rule as the desktop: audio or an image, never svg (it can carry script).
@@ -237,7 +475,7 @@ fn check_file(file: &HttpFile, policy: Policy) -> Result<(), String> {
     if policy.public_only() {
         check_url(&url)?;
     }
-    if !is_media_type(&file.mime) {
+    if file.mime != HLS_MIME && !is_media_type(&file.mime) {
         return Err(format!(
             "A track has a type that isn't audio or an image: {}.",
             file.mime
@@ -369,8 +607,11 @@ mod tests {
     };
 
     use super::*;
+    use crate::hls::HLS_MIME;
 
     const ID: &str = "0123456789abcdef0123456789abcdef01234567";
+    /// What the stream server tells the album to point its HLS pieces at.
+    const BASE: &str = "http://127.0.0.1:4321/http/tok";
 
     fn ip(s: &str) -> IpAddr {
         s.parse().unwrap()
@@ -544,7 +785,7 @@ mod tests {
         index: usize,
         range: Option<&str>,
     ) -> (StatusCode, HeaderMap, Bytes) {
-        let res = albums.serve(ID, index, range).await;
+        let res = albums.serve(BASE, ID, index, range).await;
         let (parts, body) = res.into_parts();
         let bytes = axum::body::to_bytes(body, usize::MAX).await.unwrap();
         (parts.status, parts.headers, bytes)
@@ -837,7 +1078,505 @@ mod tests {
             .unwrap();
 
         assert_eq!(fetch(&albums, 1, None).await.0, StatusCode::NOT_FOUND);
-        let other = albums.serve(&"f".repeat(40), 0, None).await;
+        let other = albums.serve(BASE, &"f".repeat(40), 0, None).await;
         assert_eq!(other.status(), StatusCode::NOT_FOUND);
+    }
+
+    fn hls_file(url: &str) -> HttpFile {
+        HttpFile {
+            mime: HLS_MIME.into(),
+            ..file(url)
+        }
+    }
+
+    /// A VOD playlist: an init segment and one segment per name.
+    fn vod(map: &str, segments: &[&str]) -> String {
+        let mut text = format!("#EXTM3U\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXT-X-MAP:URI=\"{map}\"\n");
+        for segment in segments {
+            text += &format!("#EXTINF:10.0,\n{segment}\n");
+        }
+        text + "#EXT-X-ENDLIST\n"
+    }
+
+    fn playlist_route<S: Clone + Send + Sync + 'static>(
+        text: String,
+    ) -> axum::routing::MethodRouter<S> {
+        get(move || {
+            let text = text.clone();
+            async move { ([(header::CONTENT_TYPE, HLS_MIME)], text) }
+        })
+    }
+
+    async fn part(
+        albums: &HttpAlbums,
+        index: usize,
+        part: usize,
+        range: Option<&str>,
+    ) -> (StatusCode, HeaderMap, Bytes) {
+        let res = albums.serve_part(ID, index, part, range).await;
+        let (parts, body) = res.into_parts();
+        let bytes = axum::body::to_bytes(body, usize::MAX).await.unwrap();
+        (parts.status, parts.headers, bytes)
+    }
+
+    #[tokio::test]
+    async fn serves_rewritten_playlist() {
+        let hits = Arc::new(AtomicUsize::new(0));
+        let counted = hits.clone();
+        let text = vod("init.mp4", &["seg0.m4s", "seg1.m4s"]);
+        let addr = spawn(Router::new().route(
+            "/p.m3u8",
+            get(move || {
+                counted.fetch_add(1, Ordering::SeqCst);
+                let text = text.clone();
+                async move { ([(header::CONTENT_TYPE, HLS_MIME)], text) }
+            }),
+        ))
+        .await;
+        let albums = local();
+        albums
+            .insert(ID.into(), vec![hls_file(&format!("http://{addr}/p.m3u8"))])
+            .unwrap();
+
+        let (status, headers, body) = fetch(&albums, 0, None).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(headers[header::CONTENT_TYPE], HLS_MIME);
+        assert_eq!(headers[header::CONTENT_LENGTH], body.len().to_string());
+        let expected = format!(
+            "#EXTM3U\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXT-X-MAP:URI=\"{BASE}/{ID}/0/0\"\n#EXTINF:10.0,\n{BASE}/{ID}/0/1\n\
+#EXTINF:10.0,\n{BASE}/{ID}/0/2\n#EXT-X-ENDLIST\n"
+        );
+        assert_eq!(String::from_utf8(body.to_vec()).unwrap(), expected);
+
+        // The player asking again (a Range or not) is answered from the cache.
+        assert_eq!(fetch(&albums, 0, Some("bytes=0-9")).await.0, StatusCode::OK);
+        assert_eq!(hits.load(Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn resolves_pieces_against_the_final_playlist_url() {
+        let addr = spawn(
+            Router::new()
+                .route(
+                    "/start",
+                    get(|| async { (StatusCode::FOUND, [(header::LOCATION, "/deep/dir/p.m3u8")]) }),
+                )
+                .route(
+                    "/deep/dir/p.m3u8",
+                    playlist_route(vod("../init.mp4", &["s0.m4s"])),
+                )
+                .route("/deep/init.mp4", get(|| async { "init" }))
+                .route("/deep/dir/s0.m4s", get(|| async { "seg0" })),
+        )
+        .await;
+        let albums = local();
+        albums
+            .insert(ID.into(), vec![hls_file(&format!("http://{addr}/start"))])
+            .unwrap();
+
+        assert_eq!(fetch(&albums, 0, None).await.0, StatusCode::OK);
+        assert_eq!(&part(&albums, 0, 0, None).await.2[..], b"init");
+        assert_eq!(&part(&albums, 0, 1, None).await.2[..], b"seg0");
+    }
+
+    #[tokio::test]
+    async fn detects_hls_from_upstream_type() {
+        let text = vod("init.mp4", &["seg0.m4s"]);
+        let typed = |content_type: &'static str, text: String| {
+            get(move || {
+                let text = text.clone();
+                async move { ([(header::CONTENT_TYPE, content_type)], text) }
+            })
+        };
+        let addr = spawn(
+            Router::new()
+                .route(
+                    "/typed",
+                    typed("Application/X-MPEGURL; charset=utf-8", text.clone()),
+                )
+                .route("/sniffed", typed("application/octet-stream", text.clone()))
+                .route(
+                    "/blob",
+                    typed("application/octet-stream", "plain bytes".into()),
+                )
+                .route("/audio", typed("audio/mpeg", text)),
+        )
+        .await;
+        let albums = local();
+        albums
+            .insert(
+                ID.into(),
+                ["typed", "sniffed", "blob", "audio"]
+                    .iter()
+                    .map(|p| file(&format!("http://{addr}/{p}")))
+                    .collect(),
+            )
+            .unwrap();
+
+        for index in [0, 1] {
+            let (status, headers, body) = fetch(&albums, index, None).await;
+            assert_eq!(status, StatusCode::OK, "{index}");
+            assert_eq!(headers[header::CONTENT_TYPE], HLS_MIME, "{index}");
+            assert!(
+                String::from_utf8_lossy(&body).contains(&format!("{BASE}/{ID}/{index}/1")),
+                "{index}"
+            );
+        }
+        // A file that isn't a playlist keeps being relayed whole, as audio.
+        let (status, headers, body) = fetch(&albums, 2, None).await;
+        assert_eq!((status, &body[..]), (StatusCode::OK, &b"plain bytes"[..]));
+        assert_eq!(headers[header::CONTENT_TYPE], "audio/mpeg");
+        // And one the upstream calls audio is never sniffed.
+        let (_, headers, body) = fetch(&albums, 3, None).await;
+        assert_eq!(headers[header::CONTENT_TYPE], "audio/mpeg");
+        assert!(body.starts_with(b"#EXTM3U"));
+    }
+
+    async fn ranged_piece(headers: HeaderMap) -> Response {
+        let range = headers.get(header::RANGE).and_then(|v| v.to_str().ok());
+        if range != Some("bytes=10-19") {
+            return StatusCode::BAD_REQUEST.into_response();
+        }
+        (
+            StatusCode::PARTIAL_CONTENT,
+            [
+                (header::CONTENT_RANGE, "bytes 10-19/100"),
+                (header::CONTENT_TYPE, "application/octet-stream"),
+            ],
+            vec![7u8; 10],
+        )
+            .into_response()
+    }
+
+    #[tokio::test]
+    async fn serves_piece_with_range() {
+        let addr = spawn(
+            Router::new()
+                .route(
+                    "/p.m3u8",
+                    playlist_route(vod("init.aac", &["s0.m4s", "s1.aac", "s2.ts"])),
+                )
+                .route("/init.aac", get(ranged_piece))
+                .route("/s0.m4s", get(ranged_piece))
+                .route("/s1.aac", get(ranged_piece))
+                .route("/s2.ts", get(ranged_piece)),
+        )
+        .await;
+        let albums = local();
+        albums
+            .insert(ID.into(), vec![hls_file(&format!("http://{addr}/p.m3u8"))])
+            .unwrap();
+
+        // The init segment is always audio/mp4; the others go by their extension.
+        for (n, mime) in [
+            (0, "audio/mp4"),
+            (1, "audio/mp4"),
+            (2, "audio/aac"),
+            (3, "video/mp2t"),
+        ] {
+            let (status, headers, body) = part(&albums, 0, n, Some("bytes=10-19")).await;
+            assert_eq!(status, StatusCode::PARTIAL_CONTENT, "{n}");
+            assert_eq!(headers[header::CONTENT_TYPE], mime, "{n}");
+            assert_eq!(headers[header::CONTENT_RANGE], "bytes 10-19/100", "{n}");
+            assert_eq!(body.len(), 10, "{n}");
+        }
+    }
+
+    #[tokio::test]
+    async fn unknown_pieces_are_404() {
+        let addr = spawn(
+            Router::new()
+                .route("/p.m3u8", playlist_route(vod("init.mp4", &["s0.m4s"])))
+                .route("/a.mp3", get(|| async { "x" })),
+        )
+        .await;
+        let albums = local();
+        albums
+            .insert(
+                ID.into(),
+                vec![
+                    hls_file(&format!("http://{addr}/p.m3u8")),
+                    file(&format!("http://{addr}/a.mp3")),
+                ],
+            )
+            .unwrap();
+
+        assert_eq!(part(&albums, 0, 2, None).await.0, StatusCode::NOT_FOUND);
+        assert_eq!(part(&albums, 5, 0, None).await.0, StatusCode::NOT_FOUND);
+        // A plain audio file has no pieces.
+        assert_eq!(part(&albums, 1, 0, None).await.0, StatusCode::NOT_FOUND);
+        let other = albums.serve_part(&"f".repeat(40), 0, 0, None).await;
+        assert_eq!(other.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn refetches_playlist_once_on_stale_piece() {
+        struct Upstream {
+            playlists: AtomicUsize,
+            old_pieces: AtomicUsize,
+            new_pieces: AtomicUsize,
+        }
+        let upstream = Arc::new(Upstream {
+            playlists: AtomicUsize::new(0),
+            old_pieces: AtomicUsize::new(0),
+            new_pieces: AtomicUsize::new(0),
+        });
+        let app = Router::new()
+            .route(
+                "/p.m3u8",
+                get(|State(u): State<Arc<Upstream>>| async move {
+                    let nth = u.playlists.fetch_add(1, Ordering::SeqCst);
+                    let segment = if nth == 0 { "old.m4s" } else { "new.m4s" };
+                    (
+                        [(header::CONTENT_TYPE, HLS_MIME)],
+                        vod("init.mp4", &[segment]),
+                    )
+                }),
+            )
+            .route(
+                "/old.m4s",
+                get(|State(u): State<Arc<Upstream>>| async move {
+                    u.old_pieces.fetch_add(1, Ordering::SeqCst);
+                    StatusCode::FORBIDDEN
+                }),
+            )
+            .route(
+                "/new.m4s",
+                get(|State(u): State<Arc<Upstream>>| async move {
+                    u.new_pieces.fetch_add(1, Ordering::SeqCst);
+                    "fresh"
+                }),
+            )
+            .route("/init.mp4", get(|| async { "init" }))
+            .with_state(upstream.clone());
+        let addr = spawn(app).await;
+        let albums = local();
+        albums
+            .insert(ID.into(), vec![hls_file(&format!("http://{addr}/p.m3u8"))])
+            .unwrap();
+
+        let (status, _, body) = part(&albums, 0, 1, None).await;
+        assert_eq!((status, &body[..]), (StatusCode::OK, &b"fresh"[..]));
+        assert_eq!(upstream.playlists.load(Ordering::SeqCst), 2);
+        assert_eq!(upstream.old_pieces.load(Ordering::SeqCst), 1);
+        assert_eq!(upstream.new_pieces.load(Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn gives_up_when_the_refreshed_piece_is_stale_too() {
+        let playlists = Arc::new(AtomicUsize::new(0));
+        let counted = playlists.clone();
+        let text = vod("init.mp4", &["gone.m4s"]);
+        let addr = spawn(
+            Router::new()
+                .route(
+                    "/p.m3u8",
+                    get(move || {
+                        counted.fetch_add(1, Ordering::SeqCst);
+                        let text = text.clone();
+                        async move { ([(header::CONTENT_TYPE, HLS_MIME)], text) }
+                    }),
+                )
+                .route("/gone.m4s", get(|| async { StatusCode::NOT_FOUND })),
+        )
+        .await;
+        let albums = local();
+        albums
+            .insert(ID.into(), vec![hls_file(&format!("http://{addr}/p.m3u8"))])
+            .unwrap();
+
+        assert_eq!(part(&albums, 0, 1, None).await.0, StatusCode::BAD_GATEWAY);
+        assert_eq!(playlists.load(Ordering::SeqCst), 2);
+    }
+
+    #[tokio::test]
+    async fn refuses_private_piece() {
+        let hits = Arc::new(AtomicUsize::new(0));
+        let counted = hits.clone();
+        let addr = spawn(Router::new().fallback(move || {
+            let counted = counted.clone();
+            async move {
+                counted.fetch_add(1, Ordering::SeqCst);
+            }
+        }))
+        .await;
+        let albums = HttpAlbums::new(Policy::Public);
+        albums
+            .insert(ID.into(), vec![hls_file("https://example.com/p.m3u8")])
+            .unwrap();
+        albums.seed_playlist(
+            ID,
+            0,
+            &vod(
+                // Refused by the address check (an IP literal, so no DNS); nothing here could receive it anyway.
+                "https://10.0.0.1/seg.m4s",
+                // A piece the local server can receive, so the counter below can tell: only the https and port
+                // checks stand between it and a request.
+                &[&format!("http://{addr}/s.m4s")],
+            ),
+            "https://example.com/p.m3u8",
+        );
+
+        assert_eq!(part(&albums, 0, 0, None).await.0, StatusCode::BAD_GATEWAY);
+        assert_eq!(part(&albums, 0, 1, None).await.0, StatusCode::BAD_GATEWAY);
+        assert_eq!(hits.load(Ordering::SeqCst), 0);
+    }
+
+    #[tokio::test]
+    async fn pieces_get_the_track_s_sign_in_only_on_its_own_origin() {
+        let elsewhere = Seen::default();
+        let b = spawn(
+            Router::new()
+                .route("/seg1.m4s", get(record))
+                .with_state(elsewhere.clone()),
+        )
+        .await;
+        let home = Seen::default();
+        let a = spawn(
+            Router::new()
+                .route(
+                    "/p.m3u8",
+                    playlist_route(vod("seg0.m4s", &[&format!("http://{b}/seg1.m4s")])),
+                )
+                .route("/seg0.m4s", get(record))
+                .with_state(home.clone()),
+        )
+        .await;
+        let albums = local();
+        let track = HttpFile {
+            headers: vec![
+                ("Cookie".into(), "a=b".into()),
+                ("authorization".into(), "Bearer t".into()),
+                ("user-agent".into(), "Plugin/1".into()),
+            ],
+            ..hls_file(&format!("http://{a}/p.m3u8"))
+        };
+        albums.insert(ID.into(), vec![track]).unwrap();
+
+        assert_eq!(part(&albums, 0, 0, None).await.0, StatusCode::OK);
+        assert_eq!(part(&albums, 0, 1, None).await.0, StatusCode::OK);
+        let home = home.lock().unwrap();
+        assert_eq!(home[0][header::COOKIE], "a=b");
+        assert_eq!(home[0][header::AUTHORIZATION], "Bearer t");
+        let elsewhere = elsewhere.lock().unwrap();
+        assert_eq!(elsewhere.len(), 1);
+        assert!(!elsewhere[0].contains_key(header::COOKIE));
+        assert!(!elsewhere[0].contains_key(header::AUTHORIZATION));
+        assert_eq!(elsewhere[0][header::USER_AGENT], "Plugin/1");
+    }
+
+    #[tokio::test]
+    async fn pieces_on_the_track_s_origin_get_no_sign_in_when_the_playlist_came_from_elsewhere() {
+        let seen = Seen::default();
+        let a = spawn(
+            Router::new()
+                .route("/seg0.m4s", get(record))
+                .with_state(seen.clone()),
+        )
+        .await;
+        let albums = local();
+        let track = HttpFile {
+            headers: vec![("cookie".into(), "a=b".into())],
+            ..hls_file(&format!("http://{a}/start"))
+        };
+        albums.insert(ID.into(), vec![track]).unwrap();
+        // The playlist's final address (after a redirect) is on another origin than the track's.
+        albums.seed_playlist(
+            ID,
+            0,
+            &vod(&format!("http://{a}/seg0.m4s"), &[]),
+            "http://127.0.0.1:1/p.m3u8",
+        );
+
+        assert_eq!(part(&albums, 0, 0, None).await.0, StatusCode::OK);
+        let seen = seen.lock().unwrap();
+        assert_eq!(seen.len(), 1);
+        assert!(!seen[0].contains_key(header::COOKIE));
+    }
+
+    #[tokio::test]
+    async fn pieces_get_no_sign_in_when_the_track_s_url_redirected_to_a_playlist_on_another_host() {
+        let seen = Seen::default();
+        let b = spawn(
+            Router::new()
+                .route("/p.m3u8", playlist_route(vod("seg0.m4s", &[])))
+                .route("/seg0.m4s", get(record))
+                .with_state(seen.clone()),
+        )
+        .await;
+        let a = spawn(Router::new().route(
+            "/start",
+            get(move || async move {
+                (
+                    StatusCode::FOUND,
+                    [(header::LOCATION, format!("http://{b}/p.m3u8"))],
+                )
+            }),
+        ))
+        .await;
+        let albums = local();
+        let track = HttpFile {
+            headers: vec![
+                ("cookie".into(), "a=b".into()),
+                ("authorization".into(), "Bearer t".into()),
+            ],
+            ..hls_file(&format!("http://{a}/start"))
+        };
+        albums.insert(ID.into(), vec![track]).unwrap();
+
+        assert_eq!(fetch(&albums, 0, None).await.0, StatusCode::OK);
+        assert_eq!(part(&albums, 0, 0, None).await.0, StatusCode::OK);
+        let seen = seen.lock().unwrap();
+        assert_eq!(seen.len(), 1);
+        assert!(!seen[0].contains_key(header::COOKIE));
+        assert!(!seen[0].contains_key(header::AUTHORIZATION));
+    }
+
+    #[tokio::test]
+    async fn refuses_playlists_it_cannot_serve() {
+        let big = format!("#EXTM3U\n#EXT-X-ENDLIST\n#{}\n", "x".repeat(1_048_577));
+        let master = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nlow.m3u8\n".to_string();
+        let live = "#EXTM3U\n#EXTINF:1,\ns.ts\n".to_string();
+        let addr = spawn(
+            Router::new()
+                .route("/big", playlist_route(big))
+                .route("/master", playlist_route(master))
+                .route("/live", playlist_route(live))
+                .route("/gone", get(|| async { StatusCode::NOT_FOUND })),
+        )
+        .await;
+        let albums = local();
+        albums
+            .insert(
+                ID.into(),
+                ["big", "master", "live", "gone"]
+                    .iter()
+                    .map(|p| hls_file(&format!("http://{addr}/{p}")))
+                    .collect(),
+            )
+            .unwrap();
+
+        for index in 0..4 {
+            assert_eq!(
+                fetch(&albums, index, None).await.0,
+                StatusCode::BAD_GATEWAY,
+                "{index}"
+            );
+        }
+    }
+
+    #[test]
+    fn insert_accepts_the_hls_type() {
+        let albums = local();
+        assert!(
+            albums
+                .insert(ID.into(), vec![hls_file("http://x/p.m3u8")])
+                .is_ok()
+        );
+        let wrong_case = HttpFile {
+            mime: "Application/Vnd.Apple.MpegURL".into(),
+            ..file("http://x/p.m3u8")
+        };
+        assert!(albums.insert(ID.into(), vec![wrong_case]).is_err());
     }
 }

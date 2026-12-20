@@ -1,4 +1,5 @@
 import type { PluginKind, SourceCategory } from '../../shared/types.ts'
+import { HLS_MIME } from '../hls.ts'
 import { chartRef } from '../providers/chart-match.ts'
 import type { HttpTrack, ProviderAlbum } from '../providers/types.ts'
 
@@ -43,7 +44,6 @@ export interface PluginOption {
   default?: string | boolean
   /** Text options only: the plugin does nothing until the user fills this in (Settings asks when it is switched on). */
   required: boolean
-  /** Grey hint inside the empty field */
   placeholder?: string
 }
 
@@ -77,11 +77,9 @@ export interface PluginManifest {
   session: boolean
   /** Charts: which option takes a country, so Explore can offer a country picker. */
   region?: PluginRegion
-  /** Whether a fresh install starts switched on. */
   enabledByDefault: boolean
 }
 
-/** The labels of the required options that have no value yet. */
 export function missingRequired(manifest: PluginManifest, values: Record<string, string | boolean>): string[] {
   return Object.entries(manifest.options)
     .filter(([key, option]) => option.required && !(typeof values[key] === 'string' && values[key].trim() !== ''))
@@ -340,6 +338,7 @@ export function sanitizeStreamResults(raw: unknown, manifest: PluginManifest): P
     seen.add(id)
     albums.push({
       ref: JSON.stringify({ id }),
+      ...(item.kind === 'song' ? { kind: 'song' as const } : {}),
       title,
       artist: text(item.artist, 120),
       year: yearOf(item.year),
@@ -406,7 +405,10 @@ export function sanitizeStreamAlbum(raw: unknown, manifest: PluginManifest): Str
       url,
       headers,
       duration: duration !== undefined && duration <= 86_400 ? duration : undefined,
-      mime: typeof item.mime === 'string' && AUDIO_MIME.test(item.mime) ? item.mime.toLowerCase() : undefined,
+      mime:
+        typeof item.mime === 'string' && (AUDIO_MIME.test(item.mime) || item.mime.toLowerCase() === HLS_MIME)
+          ? item.mime.toLowerCase()
+          : undefined,
       format: text(item.format, 8)?.toUpperCase()
     })
   }

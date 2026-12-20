@@ -6,16 +6,6 @@
     max-width: var(--settings-measure);
   }
 
-  .sharing__select {
-    min-height: 2.125rem;
-    padding: 0 0.625rem;
-    border: 0.0625rem solid var(--border);
-    border-radius: 0.625rem;
-    color: var(--text);
-    background: var(--surface);
-    font: inherit;
-  }
-
   .sharing__stats {
     display: flex;
     align-items: center;

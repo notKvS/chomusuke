@@ -8,11 +8,9 @@ interface Props {
   query?: string
   /** Gets a search or a magnet link, info hash or torrent URL; the caller decides. */
   onSubmit: (input: string) => void
-  /** Shows a back arrow. */
   onBack?: () => void
 }
 
-/** The page title with a search button, which opens the search field in its place. */
 export function MobileTopBar({ title, query, onSubmit, onBack }: Props) {
   const [searching, setSearching] = useState(query !== undefined)
   const [value, setValue] = useState(query ?? '')

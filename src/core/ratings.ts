@@ -8,7 +8,6 @@ import { isoDate, isRecord, sanitizeSongRef } from './song-ref.ts'
 const MAX_SONGS = 20_000
 const FILE_VERSION = 1
 
-/** Validates a rated song from disk, a backup file, or the engine. */
 export function sanitizeRatedSong(raw: unknown): RatedSong | undefined {
   const song = sanitizeSongRef(raw)
   if (!song || !isRecord(raw) || (raw.rating !== 1 && raw.rating !== -1)) return undefined

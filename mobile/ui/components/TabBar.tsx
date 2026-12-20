@@ -2,7 +2,6 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { Icon } from '../../../src/renderer/src/components/Icon'
 import { TABS, type Tab } from '../tabs.ts'
 
-/** The floating bottom tabs; `active` is the tab the page on show was opened from. */
 export function TabBar({ active, onSelect }: { active: Tab; onSelect: (tab: Tab) => void }) {
   const nav = useRef<HTMLElement>(null)
   // The pill only slides once the bar has been painted, so it does not glide in from the left edge on start.

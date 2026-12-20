@@ -1,7 +1,9 @@
-# 🐈‍⬛ Chomusuke
+<p align="center"><img src=".github/assets/anime-edition.svg" alt="Chomusuke, anime edition" width="100%"></p>
 
-Music player for Windows, macOS, Linux and Android that plays from a myriad of sources, and can also stream straight
-from torrents 🎶
+<hr/>
+
+<i> <b>Music player for Windows, macOS, Linux and Android that plays from a myriad of sources, and can also stream straight
+from torrents</b> </i>
 
 > **Not just another YouTube client, but one player for all your music sources at once.** Free-music archives,
 > streaming services, torrent indexers and any plugin you add, all in one search. When one site changes or goes down,

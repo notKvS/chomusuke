@@ -15,15 +15,12 @@ const RELEASES_URL = 'https://github.com/notKvS/chomusuke/releases/latest'
 const LOGO_URL = 'https://raw.githubusercontent.com/notKvS/chomusuke/master/build/icon.png'
 /** Gathers quick changes (skipping through tracks) into one update; Discord allows 5 per 20 seconds. */
 const SEND_DELAY_MS = 1500
-/** How long to wait before looking for Discord again when it isn't running. */
 const RETRY_MS = 30_000
 const MAX_IMAGE_URL = 256
 
 const errorMessage = (err: unknown): string => (err instanceof Error ? err.message : String(err))
-/** Longest the cover lookup may hold up a status update. */
 const COVER_TIMEOUT_MS = 5000
 
-/** Finds a public cover for a song whose own cover only exists on this computer (see CoverFinder.find). */
 export type FindCover = (wanted: CoverWanted, signal?: AbortSignal) => Promise<string | undefined>
 
 function coverUrl(value: unknown): string | undefined {
@@ -76,13 +73,11 @@ function field(value: string): string {
   return (value.length > 128 ? `${value.slice(0, 127)}…` : value).padEnd(2, '​')
 }
 
-/** The Discord status for a playing song that was at `position` at time `at` (ms). */
 export function toActivity(song: NowPlaying, at: number): SetActivity {
   const byline = song.artist ? `by ${song.artist}` : song.album
   const activity: SetActivity = {
-    type: 2, // Listening
+    type: 2,
     // The member list shows the song instead of "Chomusuke".
-    // StatusDisplayType.DETAILS: the status line names the song.
     statusDisplayType: 2,
     details: field(song.title),
     state: byline && field(byline),
@@ -98,7 +93,6 @@ export function toActivity(song: NowPlaying, at: number): SetActivity {
   return activity
 }
 
-/** Keeps the Discord status in step with the player; quietly does nothing while Discord isn't running. */
 export class DiscordPresence {
   private enabled = false
   private song: { song: NowPlaying; at: number } | null = null
@@ -136,7 +130,6 @@ export class DiscordPresence {
     if (this.enabled) this.timer = setTimeout(() => void this.flush(), delay)
   }
 
-  /** Sends the latest song; a change that arrives mid-send goes out right after. */
   private async flush(): Promise<void> {
     if (this.sending) {
       this.resend = true
@@ -158,7 +151,6 @@ export class DiscordPresence {
     const wanted = this.song
     // A paused song shows nothing: Discord can't freeze its progress bar, and without one it runs a timer instead.
     const showing = wanted?.song.playing ? wanted : null
-    // Nothing to show and nothing shown: no reason to connect.
     if (!this.enabled || (!showing && !this.client)) return
     let client: Client
     try {
@@ -170,8 +162,8 @@ export class DiscordPresence {
       if (this.song) this.schedule(RETRY_MS)
       return
     }
+    // Turned off while connecting.
     if (!this.enabled) {
-      // Turned off while connecting.
       await this.disconnect()
       return
     }
@@ -192,7 +184,6 @@ export class DiscordPresence {
     }
   }
 
-  /** What the Settings page shows about the connection. */
   current(): DiscordStatus {
     return this.status
   }

@@ -14,7 +14,6 @@ const MAX_BYTES = 2 * 1024 * 1024
 const RADIO_QUERY = 'mode=easy&max_similar_artists=15&max_recordings_per_artist=4&pop_begin=50&pop_end=100'
 /** Recordings this rarely played are mostly bootlegs and live takes no plugin will find. */
 const MIN_LISTENS = 1000
-/** Names asked for in one request. */
 const MAX_RECORDINGS = 40
 const KEEP_MS = 30 * 60_000
 const MAX_REMEMBERED = 50
@@ -124,7 +123,6 @@ export function pickSongs(
 }
 
 interface Options {
-  /** The parsed answer for a ListenBrainz API URL. */
   fetchBody?: (url: URL, signal?: AbortSignal) => Promise<unknown>
   now?: () => number
 }

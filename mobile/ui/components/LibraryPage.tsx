@@ -10,7 +10,6 @@ interface Props {
   onPlaylist: (id: string) => void
 }
 
-/** The Library tab: liked songs, saved albums and the playlists, each opening its page. */
 export function LibraryPage({ likedCount, playlists, onLiked, onSaved, onPlaylist }: Props) {
   return (
     <div className="page m-library">

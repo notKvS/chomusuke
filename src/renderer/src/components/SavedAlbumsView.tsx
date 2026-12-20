@@ -3,7 +3,6 @@ import { Icon } from './Icon'
 import { LibraryAlbumRow, libraryStatus } from './LibraryAlbumRow'
 import { Sticker } from './mascot/Sticker'
 
-/** Albums kept on this computer to play offline. Sharing and storage settings live in Settings. */
 export function SavedAlbumsView({ onOpen }: { onOpen: (infoHash: string) => void }) {
   const { library, error, remove } = useLibrary()
 

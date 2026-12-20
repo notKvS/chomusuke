@@ -4,7 +4,6 @@ import './AnimatedLogo.css'
 
 const NYAS = ['nya~', 'nyaa!', '♪ ♫ ♪', 'feed me songs', '(=^･ω･^=)', 'boop!', 'more bass pls', 'nyan nyan']
 
-/** Animated brand: Chomu's face (blinks, twitches, dances while music plays) + wordmark. Click for a quip. */
 export function AnimatedLogo({ playing, onHome }: { playing: boolean; onHome: () => void }) {
   const [bubble, setBubble] = useState<string | null>(null)
   const clicks = useRef(0)

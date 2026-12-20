@@ -8,7 +8,6 @@ import './AlbumView.css'
 import './LikedView.css'
 import './PlaylistView.css'
 
-/** One playlist: play / shuffle, rename, reorder, remove songs, delete. */
 export function PlaylistView({
   playlist,
   playlists,
@@ -19,7 +18,6 @@ export function PlaylistView({
   playlist: Playlist
   playlists: Playlists
   currentSongId: string | null
-  /** Plays the playlist from `index`; `shuffle` plays it in random order. */
   onPlay: (index: number, shuffle?: boolean) => void
   onDeleted: () => void
 }) {

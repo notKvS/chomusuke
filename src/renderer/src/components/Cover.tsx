@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Icon } from './Icon'
 
-/** Album art with a music-note placeholder while missing or broken. */
 export function Cover({ src, size, className = '' }: { src?: string; size?: number; className?: string }) {
   const [failed, setFailed] = useState<string | null>(null)
   const style = size ? { width: size, height: size } : undefined

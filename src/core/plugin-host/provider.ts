@@ -243,7 +243,6 @@ function createChartProvider(
   }
 }
 
-/** Runs the plugin's own self-test; returns a user-facing message. */
 export async function testPlugin(
   manifest: PluginManifest,
   runtime: PluginRuntime,

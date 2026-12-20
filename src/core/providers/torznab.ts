@@ -276,7 +276,6 @@ function magnetOrThrow(uri: string): string {
   return sanitizeThirdPartyMagnet(source.uri)
 }
 
-/** Checks the endpoint answers Torznab capabilities with this key. */
 export async function testTorznab(config: TorznabConfig, signal?: AbortSignal): Promise<string> {
   const provider = createTorznabProvider(config)
   try {

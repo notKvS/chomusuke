@@ -40,7 +40,6 @@ function sameName(a: string, b: string): boolean {
   return a === b || a.startsWith(`${b} `) || b.startsWith(`${a} `)
 }
 
-/** The iTunes result for this entry, if one matches its artist and title. */
 export function pickItunesCover(wanted: CoverWanted, results: unknown): string | undefined {
   if (!Array.isArray(results)) return undefined
   const title = normalizeText(wanted.title)
@@ -58,7 +57,6 @@ export function pickItunesCover(wanted: CoverWanted, results: unknown): string |
   return undefined
 }
 
-/** Looks the entry up on iTunes (songs as songs, albums as albums). */
 export const itunesCover: CoverLookup = async (wanted, signal) => {
   const url = new URL(ITUNES)
   url.search = new URLSearchParams({
@@ -76,7 +74,6 @@ export const itunesCover: CoverLookup = async (wanted, signal) => {
   return pickItunesCover(wanted, (body as { results?: unknown } | null)?.results)
 }
 
-/** Fills in missing chart covers, within Apple's rate limit; remembers answers for the session. */
 export class CoverFinder {
   private readonly known = new Map<string, string | null>()
   private lookups: number[] = []
@@ -89,7 +86,6 @@ export class CoverFinder {
     this.now = now
   }
 
-  /** The same entries, with a cover added where one was found. */
   async fill(albums: ProviderAlbum[], signal?: AbortSignal): Promise<ProviderAlbum[]> {
     const filled = [...albums]
     const missing = filled.flatMap((album, index) => (album.chart && album.artist && !album.artwork ? [index] : []))
@@ -109,7 +105,6 @@ export class CoverFinder {
     return filled
   }
 
-  /** One entry's cover: remembered if already looked up, otherwise asked for (when the rate limit allows). */
   async find(wanted: CoverWanted, signal?: AbortSignal): Promise<string | undefined> {
     const key = `${wanted.kind}\n${normalizeText(wanted.artist)}\n${normalizeText(wanted.title)}`
     const known = this.known.get(key)

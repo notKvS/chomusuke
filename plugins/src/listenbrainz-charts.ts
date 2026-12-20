@@ -44,7 +44,6 @@ export interface RecordingStat extends Stat {
 
 const MBID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-/** Cover Art Archive thumbnail for a release, when ListenBrainz knows one. */
 export function coverArt(stat: Stat): string | undefined {
   if (!stat.caa_release_mbid || !MBID.test(stat.caa_release_mbid) || !Number.isSafeInteger(stat.caa_id))
     return undefined

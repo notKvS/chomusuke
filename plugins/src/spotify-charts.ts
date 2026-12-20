@@ -26,13 +26,10 @@ export const FEEDS: Record<string, Feed> = {
   'country-weekly': { source: 'kworb', period: 'weekly' }
 }
 
-/** Two-letter country for the kworb charts; "global" if unset or invalid. */
 export function country(options: Options): string {
   const value = typeof options.country === 'string' ? options.country.trim().toLowerCase() : ''
   return /^[a-z]{2}$/.test(value) ? value : 'global'
 }
-
-// --- Spotify's public feed ---
 
 interface Artist {
   name?: string
@@ -70,8 +67,6 @@ export function parseSpotify(body: SpotifyCharts, alias: string): ChartEntry[] {
     return [{ kind: track ? 'song' : 'album', title, artist, artwork: httpsImage(meta?.displayImageUri) }]
   })
 }
-
-// --- kworb.net country charts ---
 
 /** A kworb row, with the Spotify track it links to (for its cover). */
 export type KworbEntry = ChartEntry & { spotifyId?: string }

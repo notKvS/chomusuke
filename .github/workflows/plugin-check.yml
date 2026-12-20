@@ -1,0 +1,42 @@
+# Every day: load the built plugins (charts, streams and the Internet Archive ones; never the torrent sites) in Node,
+# run their steps against the real sites and keep one "Plugin check: <name> is failing" issue per broken plugin,
+# labelled plugin-check. The issue is updated while the plugin keeps failing and closed once it passes again.
+#
+# Manual run: Actions → Plugin check → Run workflow.
+name: Plugin check
+
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    name: Check the plugins
+    runs-on: ubuntu-latest
+    steps:
+      # The plugins run as code in this job: no token is left in .git for them, and the step that runs them gets none.
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build:plugins
+      - run: npm run check:plugins
+      - name: File the issues
+        if: always()
+        run: npm run check:plugins -- --file-issues plugin-check.json
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: plugin-check
+          path: plugin-check.json

@@ -74,8 +74,26 @@ test('rejects requests for a different Host (DNS rebinding)', async () => {
   assert.equal(status, 403)
 })
 
-test('answers are readable by the player window (its covers are tinted from their pixels)', async () => {
+test('answers are readable by the player window (covers are tinted from their pixels, hls.js fetches HLS)', async () => {
   const res = await fetch(`${server.baseUrl}/${HASH}/3`)
   assert.equal(res.headers.get('access-control-allow-origin'), '*')
   await res.arrayBuffer()
+})
+
+test('routes a part to the resolver', async () => {
+  const parts: Array<number | undefined> = []
+  const partServer = await startStreamServer((_hash, _index, part) => {
+    parts.push(part)
+    return { length: 1, mime: 'audio/mp4', createReadStream: () => Readable.from([Buffer.from('x')]) }
+  })
+  try {
+    assert.equal(await (await fetch(`${partServer.baseUrl}/${HASH}/0/3`)).text(), 'x')
+    assert.equal(await (await fetch(`${partServer.baseUrl}/${HASH}/0`)).text(), 'x')
+    assert.deepEqual(parts, [3, undefined])
+    assert.equal((await fetch(`${partServer.baseUrl}/${HASH}/0/x`)).status, 404)
+    assert.equal((await fetch(`${partServer.baseUrl}/${HASH}/0/3/4`)).status, 404)
+    assert.deepEqual(parts, [3, undefined])
+  } finally {
+    await partServer.close()
+  }
 })

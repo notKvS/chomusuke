@@ -1,4 +1,5 @@
 import type { Album, SongRef, Track } from '../shared/types.ts'
+import { HLS_MIME } from './hls.ts'
 import type { HttpPlayable, HttpTrack } from './providers/types.ts'
 import { SourceError } from './source.ts'
 
@@ -63,7 +64,8 @@ export function httpAlbum(playable: HttpPlayable, baseUrl: string): { album: Alb
     duration: t.duration,
     format: t.format ?? FORMAT_BY_MIME[t.mime ?? ''] ?? (extensionOf(t.url).toUpperCase() || 'STREAM'),
     size: 0,
-    url: `${base}/${index}`
+    url: `${base}/${index}`,
+    ...(t.mime === HLS_MIME ? { hls: true as const } : {})
   }))
   const files: HttpTrack[] = [...playable.tracks]
   let coverUrl: string | undefined

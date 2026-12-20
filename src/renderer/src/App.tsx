@@ -16,7 +16,6 @@ import { useShell } from './useShell'
 import { useSidebarCollapsed } from './useSidebarCollapsed'
 import { useToast } from './useToast'
 
-/** The app shell: wires the hooks to the top bar, sidebar, page and player bar. */
 export function App() {
   const [toast, setToast] = useToast()
   const [lyricsOpen, setLyricsOpen] = useState(false)
@@ -84,7 +83,7 @@ export function App() {
           playlists={playlists.playlists}
           onOpenPlaylist={goPlaylist}
           onCreatePlaylist={createPlaylist}
-          onOpenAlbum={loader.openAlbum}
+          onOpenAlbum={loader.openLoadedAlbum}
           onOpenFile={loader.openFile}
         />
         <main className="content" ref={nav.contentRef} onScroll={e => nav.rememberScroll(e.currentTarget.scrollTop)}>
@@ -97,7 +96,7 @@ export function App() {
             ratings={ratings}
             playlists={playlists}
             looks={looks}
-            onOpenAlbum={loader.openAlbum}
+            onOpenAlbum={loader.openLoadedAlbum}
             onOpenSearchAlbum={loader.openSearchAlbum}
             onOpenLibraryAlbum={loader.openLibraryAlbum}
             onPlaySong={shell.playSong}

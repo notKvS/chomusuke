@@ -233,10 +233,26 @@ test('findRelease searches the torrent providers and opens the best match', asyn
     artist: 'Lady Gaga',
     album: 'Mayhem'
   })
-  // The fake tracker answers every query with the album, so the first query is enough.
-  assert.deepEqual(queries.slice(1), ['Lady Gaga Abracadabra'])
+  // Every query goes out at once.
+  assert.deepEqual(queries.slice(1), ['Lady Gaga Abracadabra', 'Lady Gaga Mayhem'])
   assert.deepEqual(tracker.opened, ['flac', 'flac'])
   assert.deepEqual(forSong.startAt, { title: 'Abracadabra', artist: 'Lady Gaga' })
+})
+
+test('findRelease takes a sure match from any query, without waiting for the others', async () => {
+  const registry = new ProviderRegistry()
+  const tracker = fakeProvider('tracker', {
+    search: async query =>
+      query === 'Lady Gaga Mayhem'
+        ? { albums: [{ ...album('remix', 'Lady Gaga - Abracadabra (Remix)'), seeders: 900 }], songs: [] }
+        : query === 'Lady Gaga Abracadabra'
+          ? { albums: [{ ...album('single', 'Lady Gaga - Abracadabra'), seeders: 1 }], songs: [] }
+          : new Promise(() => {})
+  })
+  registry.setProviders([tracker])
+  await registry.findRelease({ kind: 'song', title: 'Abracadabra', artist: 'Lady Gaga & Bruno Mars', album: 'Mayhem' })
+  // The single beats the busier remix, and the first query, which never answers, isn't waited for.
+  assert.deepEqual(tracker.opened, ['single'])
 })
 
 test('suggested songs open through findRelease, keep their covers, and outlive a provider change', async () => {

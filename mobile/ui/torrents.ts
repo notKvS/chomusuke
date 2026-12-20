@@ -7,7 +7,6 @@ import type { Album, SourceHints } from '../../src/shared/types.ts'
 
 const log = logger('torrents')
 
-/** Tauri's `invoke`, narrowed to what the engine's commands take. */
 export type Invoke = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>
 
 interface EngineTorrent extends TorrentMeta {

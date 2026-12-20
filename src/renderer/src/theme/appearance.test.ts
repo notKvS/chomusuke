@@ -16,12 +16,28 @@ test('colour conversions round-trip', () => {
     assert.equal(rgbToHex(hslToRgb(rgbToHsl(hexToRgb(hex)))), hex)
   }
   assert.ok(contrast([255, 255, 255], [0, 0, 0]) > 20)
-  assert.deepEqual(onColor(hexToRgb('#ff5c8a')), [255, 255, 255]) // white on the default pink
+  assert.deepEqual(onColor(hexToRgb('#ff5c8a')), [255, 255, 255]) // white on Night Violet's pink
   assert.notDeepEqual(onColor(hexToRgb('#ffd25c')), [255, 255, 255]) // dark text on yellow
 })
 
-test('the default theme reproduces the original palette', () => {
+const nightViolet = presetAppearance(PRESETS.find(preset => preset.id === 'night-violet') ?? PRESETS[0])
+
+test('the default theme is the icon: orange and white on pure black', () => {
   const { tokens, attributes } = computeTheme(DEFAULT_APPEARANCE)
+  assert.equal(matchingPreset(DEFAULT_APPEARANCE)?.id, 'chomusuke')
+  assert.equal(tokens['--bg'], '#000000')
+  assert.equal(tokens['--accent'], '#ff5a4d')
+  assert.equal(tokens['--accent-2'], '#ff9f1c')
+  for (const token of ['--surface', '--surface-raised', '--text']) {
+    const [r, g, b] = hexToRgb(tokens[token])
+    assert.ok(r === g && g === b, `${token} is a neutral grey: ${tokens[token]}`)
+  }
+  assert.equal(attributes['data-bg'], 'solid')
+  assert.equal(attributes['data-btn-style'], 'solid')
+})
+
+test('Night Violet keeps the original palette', () => {
+  const { tokens, attributes } = computeTheme(nightViolet)
   assert.equal(tokens['--accent'], '#ff5c8a')
   assert.equal(tokens['--accent-rgb'], '255 92 138')
   assert.equal(tokens['--btn-radius'], '62.4375rem')
@@ -52,7 +68,7 @@ test('AMOLED mode puts readable text on pure black', () => {
 test('glow 0 turns glows off; frosted is stronger than glass', () => {
   assert.equal(computeTheme({ ...DEFAULT_APPEARANCE, glow: 0 }).tokens['--glow'], 'none')
   assert.equal(computeTheme({ ...DEFAULT_APPEARANCE, glow: 0 }).tokens['--glow-strong'], 'none')
-  assert.match(computeTheme(DEFAULT_APPEARANCE).tokens['--glow-strong'], /^0 0 1rem .*, 0 0 2.5rem /)
+  assert.match(computeTheme(nightViolet).tokens['--glow-strong'], /^0 0 1rem .*, 0 0 2.5rem /)
   const glass = computeTheme({ ...DEFAULT_APPEARANCE, surface: 'glass' }).tokens
   const frosted = computeTheme({ ...DEFAULT_APPEARANCE, surface: 'frosted' }).tokens
   assert.ok(Number(frosted['--panel-alpha']) > Number(glass['--panel-alpha']))
@@ -93,7 +109,6 @@ test('sanitizeAppearance carries over the old sakura settings', () => {
 })
 
 test('presets are valid and recognised', () => {
-  assert.equal(matchingPreset(DEFAULT_APPEARANCE)?.id, 'night-violet')
   for (const preset of PRESETS) {
     const values = presetAppearance(preset)
     assert.deepEqual(sanitizeAppearance(values), values, preset.id)

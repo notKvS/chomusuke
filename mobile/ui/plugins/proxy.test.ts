@@ -16,7 +16,6 @@ const MB = 1024 * 1024
 
 type Reply = Response | ((init: RequestInit) => Promise<Response>)
 
-/** A native fetch that records every call and answers from a script; it never touches the network. */
 function fakeNative(...script: Reply[]) {
   const calls: { url: string; init: RequestInit }[] = []
   const fetch = (async (input: string, init: RequestInit) => {
@@ -388,7 +387,6 @@ test('a request that outlasts the timeout says it took too long, even when the n
   )
 })
 
-/** Runs `body` with the platform's logger replaced by a recorder; every warning comes back as one line. */
 async function withLog(body: () => Promise<void>): Promise<string[]> {
   const lines: string[] = []
   const previous = installedPlatform()

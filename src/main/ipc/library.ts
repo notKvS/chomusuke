@@ -10,7 +10,6 @@ import { handle } from './guard.ts'
 
 const log = logger('library')
 
-/** Applies the saved sharing settings to the torrent client. */
 export function applySharing(library: SeedLibrary, torrents: TorrentEngine): void {
   const { enabled, uploadLimitKBps } = library.sharing
   torrents.setSharing(enabled, uploadLimitKBps * 1024)
@@ -86,7 +85,6 @@ async function toLibraryResponse(
   }
 }
 
-/** Saved albums, what was streamed, and the sharing (seeding) settings. */
 export function register(deps: IpcDeps): void {
   const { assertTrustedSender, torrents, library, presence, updater } = deps
   handle('library:get', (event): LibraryView => {

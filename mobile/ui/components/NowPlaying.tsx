@@ -22,7 +22,6 @@ interface Props {
   onClose: () => void
 }
 
-/** The playing track full screen: cover (or its lyrics), seek bar, transport, rating and add to playlist. */
 export function NowPlaying({ player, ratings, playlists, mode, queue, onOpenAlbum, onClose }: Props) {
   const [lyricsOpen, setLyricsOpen] = useState(false)
   const { state, track } = player

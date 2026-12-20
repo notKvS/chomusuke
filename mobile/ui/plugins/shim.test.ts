@@ -9,7 +9,6 @@ interface Posted {
   request?: PluginRequest
 }
 
-/** A stand-in for the worker's global scope: an EventTarget that records what the shim posts. */
 function fakeScope() {
   const posted: Posted[] = []
   const target = new EventTarget()
@@ -37,7 +36,6 @@ const reply = (id: number, overrides: Partial<PluginResponse> = {}) => ({
   }
 })
 
-/** Lets the shim's async request-building finish so that the request has been posted. */
 const tick = () => new Promise(resolve => setTimeout(resolve, 0))
 
 test('fetch posts the request and resolves with a real Response', async () => {

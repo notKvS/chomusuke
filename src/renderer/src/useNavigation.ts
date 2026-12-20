@@ -14,7 +14,6 @@ export function useNavigation() {
   const [overlay, setOverlay] = useState<Overlay | null>(null)
   const requestId = useRef(0)
   const contentRef = useRef<HTMLElement>(null)
-  /** Scroll position per page, restored when going back or forward. */
   const scrolls = useRef(new WeakMap<object, number>())
 
   const page = history.pages[history.index]
@@ -30,7 +29,6 @@ export function useNavigation() {
     log.debug('showing', shown)
   }, [view])
 
-  /** Abandons any album load in flight. */
   const cancelLoad = useCallback(() => {
     requestId.current++
   }, [])
@@ -67,7 +65,6 @@ export function useNavigation() {
     dispatch({ type: 'forward' })
   }, [])
 
-  // Mouse back/forward buttons and Alt+Left/Right, like a browser.
   useEffect(() => {
     const onMouse = (e: MouseEvent) => {
       if (e.button === 3) goBack()

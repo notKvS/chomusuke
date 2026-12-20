@@ -70,6 +70,8 @@ export interface ChartPlugin {
  */
 export interface StreamResult {
   id: string
+  /** `song` for a single song: the app plays it where the listener is instead of opening an album page. */
+  kind?: 'song' | 'album'
   title: string
   artist?: string
   year?: string
@@ -88,7 +90,10 @@ export interface StreamTrack {
   headers?: Record<string, string>
   /** Seconds */
   duration?: number
-  /** audio/* type, for when the server's own Content-Type says nothing useful */
+  /**
+   * An `audio/*` type, for when the server's own Content-Type says nothing useful, or
+   * `application/vnd.apple.mpegurl` when `url` is an HLS playlist (VOD, unencrypted).
+   */
   mime?: string
   /** Short label for the track list, e.g. MP3 */
   format?: string
@@ -110,6 +115,5 @@ export interface StreamPlugin {
   test?(context: { options: Options }): Promise<true>
   search(context: { query: string; page?: number; options: Options }): Promise<Paged<StreamResult>>
   browse?(context: { category: string; page?: number; options: Options }): Promise<Paged<StreamResult>>
-  /** Called when the user opens a result: returns its tracks. */
   open(context: { id: string; options: Options }): Promise<StreamAlbum>
 }

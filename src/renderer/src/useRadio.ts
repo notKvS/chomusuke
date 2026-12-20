@@ -3,7 +3,6 @@ import type { Album, PlayedSong } from '../../shared/types'
 
 const RADIO_KEY = 'chomusuke.radio'
 
-/** Whether similar songs play on when the music runs out: on unless turned off in Settings. */
 export function radioEnabled(): boolean {
   try {
     return localStorage.getItem(RADIO_KEY) !== 'off'
@@ -35,7 +34,6 @@ export function useRadio({
   /** Called with each album loaded for the radio, so it shows in the sidebar. */
   addAlbum: (album: Album) => void
   setToast: (message: string) => void
-  /** What the player has now. */
   playing: () => { album: Album | null; index: number }
 }) {
   const load = useRef(0)

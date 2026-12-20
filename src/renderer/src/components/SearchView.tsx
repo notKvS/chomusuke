@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { BrowseResponse, ProviderSection, SearchAlbum, SearchResults, SearchSong } from '../../../shared/types'
 import { formatBytes, formatTime, plural } from '../format'
+import { isSong } from '../songs'
 import { ArtistLink } from './ArtistLink'
 import { Card } from './Card'
 import { Cover } from './Cover'
@@ -24,7 +25,7 @@ interface Props {
 }
 
 const albumSubtitle = (album: SearchAlbum): string =>
-  [album.chart === 'song' ? 'Song' : 'Album', album.artist ?? 'Unknown artist', album.year].filter(Boolean).join(' • ')
+  [isSong(album) ? 'Song' : 'Album', album.artist ?? 'Unknown artist', album.year].filter(Boolean).join(' • ')
 
 const isEmpty = (results: SearchResults): boolean =>
   results.songs.length === 0 && results.sections.every(section => section.albums.length === 0)
@@ -137,7 +138,9 @@ function Section({
   if (!section.error && section.albums.length === 0) return null
   return (
     <section className="shelf">
-      <p className="shelf__eyebrow">{section.layout === 'list' ? 'Torrents' : 'Albums'}</p>
+      <p className="shelf__eyebrow">
+        {section.layout === 'list' ? 'Torrents' : section.albums.every(isSong) ? 'Songs' : 'Albums'}
+      </p>
       <h2 className="shelf__title">{section.name}</h2>
       <SectionBody
         section={section}
@@ -206,8 +209,7 @@ function usePages(section: ProviderSection, fetchPage?: (page: number) => Promis
 function AlbumSubtitle({ album }: { album: SearchAlbum }) {
   return (
     <>
-      {album.chart === 'song' ? 'Song' : 'Album'} •{' '}
-      {album.artist ? <ArtistLink name={album.artist} /> : 'Unknown artist'}
+      {isSong(album) ? 'Song' : 'Album'} • {album.artist ? <ArtistLink name={album.artist} /> : 'Unknown artist'}
       {album.year && ` • ${album.year}`}
     </>
   )

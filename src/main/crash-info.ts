@@ -1,4 +1,3 @@
-/** What went wrong, for the crash dialog. */
 export type CrashKind =
   /** The main process hit an error nothing handled */
   | 'main-error'
@@ -16,6 +15,5 @@ const WHAT: Record<CrashKind, string> = {
   'window-error': 'The app’s window ran into an error it couldn’t recover from.'
 }
 
-/** The dialog's second paragraph: what happened, and what sharing the log does. */
 export const crashDetail = (kind: CrashKind): string =>
   `${WHAT[kind]}\n\nSending the developer the log helps fix it. It shows what the app was doing, never passwords or API keys. “Share with developer” saves the log as a file you can send on, then restarts the app.`

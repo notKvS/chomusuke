@@ -44,8 +44,8 @@ function text(value: unknown, max: number): string | undefined {
 }
 
 /**
- * The backup file's content, stamped with the format, version and time. Callers pass already-validated data; an
- * appearance that isn't an object or is unreasonably large is left out rather than failing the export.
+ * Callers pass already-validated data; an appearance that isn't an object or is unreasonably large is left out rather
+ * than failing the export.
  */
 export function buildBackup(input: {
   app: string

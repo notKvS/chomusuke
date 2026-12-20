@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import type { HomeShelf, ProviderSection, SearchAlbum } from '../../../shared/types'
 import { SectionBody } from './SearchView'
 
-/** Albums on one row. */
 const ROW_SIZE = 12
 
 type Row = { status: 'loading' } | { status: 'done'; albums: SearchAlbum[] }

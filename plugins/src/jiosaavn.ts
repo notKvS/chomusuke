@@ -59,6 +59,7 @@ export function toResult(song: SaavnSong): StreamResult | undefined {
   if (!song.id || !song.title || !song.more_info?.encrypted_media_url) return undefined
   return {
     id: song.id,
+    kind: 'song',
     title: decodeEntities(song.title),
     artist: names(song),
     year: /^\d{4}$/.test(song.year ?? '') ? song.year : undefined,

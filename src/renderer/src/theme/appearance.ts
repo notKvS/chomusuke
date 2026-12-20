@@ -69,7 +69,8 @@ export interface Appearance {
   seekThumb: (typeof SEEK_THUMBS)[number]
 }
 
-export const DEFAULT_APPEARANCE: Appearance = {
+/** Night Violet, the first default. The presets are built on it so they keep their look whatever the default is. */
+const PRESET_BASE: Appearance = {
   mode: 'dark',
   accent: '#ff5c8a',
   accent2: '#8a6bff',
@@ -102,6 +103,21 @@ export interface Preset {
 }
 
 export const PRESETS: Preset[] = [
+  {
+    id: 'chomusuke',
+    name: 'Chomusuke',
+    blurb: 'The icon’s orange and white on pure black',
+    values: {
+      mode: 'amoled',
+      accent: '#ff5a4d',
+      accent2: '#ff9f1c',
+      tint: 0,
+      background: 'solid',
+      buttonStyle: 'solid',
+      glow: 40,
+      particles: 'off'
+    }
+  },
   { id: 'night-violet', name: 'Night Violet', blurb: 'The original: pink and violet under a night sky', values: {} },
   {
     id: 'crimson-blast',
@@ -231,10 +247,11 @@ export const PRESETS: Preset[] = [
 ]
 
 export function presetAppearance(preset: Preset): Appearance {
-  return { ...DEFAULT_APPEARANCE, ...preset.values }
+  return { ...PRESET_BASE, ...preset.values }
 }
 
-/** The preset these settings match exactly, if any. */
+export const DEFAULT_APPEARANCE: Appearance = presetAppearance(PRESETS[0])
+
 export function matchingPreset(appearance: Appearance): Preset | undefined {
   const keys = Object.keys(DEFAULT_APPEARANCE) as Array<keyof Appearance>
   return PRESETS.find(preset => {
@@ -281,7 +298,7 @@ export function sanitizeAppearance(raw: unknown): Appearance {
     uiScale: number(v.uiScale, 80, 130, d.uiScale),
     glow: number(v.glow, 0, 200, d.glow),
     // Settings saved before there was a choice had only sakura on/off (`sakura`) and its count (`petals`).
-    particles: pick(PARTICLES, v.particles, v.sakura === false ? 'off' : d.particles),
+    particles: pick(PARTICLES, v.particles, v.sakura === false ? 'off' : v.sakura === true ? 'sakura' : d.particles),
     particleCount: number(v.particleCount ?? v.petals, 4, 40, d.particleCount),
     mascotMotion: bool(v.mascotMotion, d.mascotMotion),
     splash: bool(v.splash, d.splash),

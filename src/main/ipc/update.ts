@@ -2,7 +2,6 @@ import { app } from 'electron'
 import type { IpcDeps } from './deps.ts'
 import { handle } from './guard.ts'
 
-/** Updating the app from GitHub releases. */
 export function register(deps: IpcDeps): void {
   const { assertTrustedSender, updater } = deps
   handle('update:state', event => {

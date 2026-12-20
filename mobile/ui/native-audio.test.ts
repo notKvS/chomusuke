@@ -28,7 +28,6 @@ const idle: NativeState = {
   error: null
 }
 
-// What the native player reports while it plays, and once it has played to the end.
 const playing = { playing: true, playWhenReady: true }
 const atEnd = { playWhenReady: true, ended: true, position: 180, duration: 180 }
 
@@ -59,7 +58,16 @@ test('setting src queues the track', () => {
   audio.src = URL_A
   assert.equal(audio.src, URL_A)
   assert.deepEqual(calls, [
-    ['plugin:player|set_queue', { tracks: [{ url: URL_A, title: 'Song', artist: 'Band' }], start: 0 }]
+    ['plugin:player|set_queue', { tracks: [{ url: URL_A, title: 'Song', artist: 'Band', hls: false }], start: 0 }]
+  ])
+})
+
+test('passes hls to set_queue', () => {
+  const { audio, calls } = setup()
+  audio.describe({ title: 'a', hls: true })
+  audio.src = 'u'
+  assert.deepEqual(calls, [
+    ['plugin:player|set_queue', { tracks: [{ url: 'u', title: 'a', artist: undefined, hls: true }], start: 0 }]
   ])
 })
 

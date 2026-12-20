@@ -71,14 +71,11 @@ const cacheDir = path.join(app.getPath('temp'), 'chomusuke-cache')
 
 // Kept albums (seeded library); survives restarts.
 const library = new SeedLibrary(path.join(app.getPath('userData'), 'library'))
-// Liked and disliked songs.
 const ratings = new RatingsStore(path.join(app.getPath('userData'), 'ratings.json'))
 const playlists = new PlaylistStore(path.join(app.getPath('userData'), 'playlists.json'))
-// What was played lately, for Home's suggestions.
 const history = new PlayHistory(path.join(app.getPath('userData'), 'history.json'))
 const artistInfo = createArtistLookup()
 const similarSongs = createSimilarSongs()
-// What's playing, as the Discord status.
 // Covers for chart entries and for the Discord status.
 const covers = new CoverFinder()
 const presence = new DiscordPresence(wanted => covers.find(wanted))
@@ -145,7 +142,7 @@ function createWindow(): BrowserWindow {
     minWidth: 940,
     minHeight: 600,
     show: false,
-    backgroundColor: '#0d0a1a',
+    backgroundColor: '#000000',
     title: 'Chomusuke',
     // .ico carries 16–256px sizes so the taskbar and title bar get a crisp icon on Windows.
     icon: path.join(
@@ -228,7 +225,8 @@ function registerIpc(
     rebuildProviders,
     touchAlbum: infoHash => library.touch(infoHash),
     // LRCLIB asks apps to say who they are.
-    userAgent: `Chomusuke/${app.getVersion()} (https://github.com/notKvS/chomusuke)`
+    userAgent: `Chomusuke/${app.getVersion()} (https://github.com/notKvS/chomusuke)`,
+    deviceCountry: app.getLocaleCountryCode().toLowerCase()
   })
   const deps: IpcDeps = {
     assertTrustedSender: trustedSenderGuard(() => mainWindow),
@@ -336,8 +334,10 @@ app.whenReady().then(async () => {
 
   let torrents: TorrentEngine | null = null
   let httpSource: HttpSource | null = null
-  streamServer = await startStreamServer(
-    (infoHash, fileIndex) => torrents?.resolveFile(infoHash, fileIndex) ?? httpSource?.resolveFile(infoHash, fileIndex)
+  streamServer = await startStreamServer((infoHash, fileIndex, part) =>
+    part === undefined
+      ? (torrents?.resolveFile(infoHash, fileIndex) ?? httpSource?.resolveFile(infoHash, fileIndex))
+      : httpSource?.resolveFile(infoHash, fileIndex, part)
   )
   torrents = engine = new TorrentEngine(cacheDir, streamServer.baseUrl, library.dataDir)
   httpSource = new HttpSource(streamServer.baseUrl)

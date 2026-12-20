@@ -73,7 +73,6 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 export const isArchiveHost = (hostname: string): boolean =>
   hostname === 'archive.org' || hostname.endsWith('.archive.org')
 
-/** Lower-case, accent-free, punctuation-free text for matching. */
 export function normalizeText(value: string): string {
   return value
     .normalize('NFKD')
@@ -117,7 +116,6 @@ export function searchUrl(query: string, rows: number, sort = 'downloads desc', 
   return url
 }
 
-/** Whether an advancedsearch response has items beyond `page` pages of `rows`. */
 export function hasMorePages(json: unknown, page: number, rows: number): boolean {
   const found = (json as { response?: { numFound?: unknown } } | null)?.response?.numFound
   return typeof found === 'number' && found > page * rows
@@ -217,13 +215,11 @@ export function parseArchiveFiles(json: unknown): ArchiveTrackInfo[] {
 
 export interface PickedSong {
   song: ProviderSong
-  /** Query words found in the song title */
   titleHits: number
   /** Every query word is in the song's own title or artist (not just its album's title) */
   direct: boolean
 }
 
-/** Songs of one item that match every query word. */
 export function pickSongs(album: ProviderAlbum, filesJson: unknown, tokens: string[]): PickedSong[] {
   const hits = (words: string[], token: string) => words.some(word => word.startsWith(token))
   const picked: PickedSong[] = []
@@ -381,7 +377,6 @@ export async function annotationsForTorrentUrl(
   return fetchArchiveTrackInfo(id, fetchJson).catch(() => null)
 }
 
-/** The built-in Internet Archive source. Opening an item fetches its torrent and, in parallel, its track tags. */
 export function createArchiveProvider(deps: {
   fetchJson: JsonFetcher
   fetchTorrent: (url: string, signal?: AbortSignal) => Promise<Uint8Array>

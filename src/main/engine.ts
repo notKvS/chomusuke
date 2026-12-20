@@ -33,7 +33,6 @@ interface ChokeableWire {
   unchoke(): void
 }
 
-/** What the library needs to keep an album. */
 export interface KeptTorrent {
   torrentFile: Uint8Array
   size: number
@@ -47,7 +46,6 @@ export interface TorrentActivity {
   uploadSpeed: number
 }
 
-/** Owns the WebTorrent client and maps torrents to playable albums. */
 export class TorrentEngine {
   /** Null until the first torrent loads: starting WebTorrent at launch would hold up the window by about a second. */
   private client: WebTorrent | null = null
@@ -71,7 +69,6 @@ export class TorrentEngine {
     this.mediaBaseUrl = mediaBaseUrl
   }
 
-  /** The WebTorrent client, loaded and started the first time it's needed. */
   private start(): Promise<WebTorrent> {
     this.starting ??= import('webtorrent').then(({ default: WebTorrent }) => {
       // No UPnP / NAT-PMP: never open ports on the user's router behind their back.
@@ -151,7 +148,6 @@ export class TorrentEngine {
     }
   }
 
-  /** Applies better titles, artists and durations (e.g. archive.org tags) to a loaded album. */
   annotate(infoHash: string, info: Map<string, TrackAnnotation>): Album | undefined {
     const entry = this.loaded.get(infoHash)
     if (!entry) return undefined
@@ -232,7 +228,6 @@ export class TorrentEngine {
     }
   }
 
-  /** What's needed to rate a track and find it again later. */
   songInfo(
     infoHash: string,
     key: string
@@ -331,7 +326,6 @@ export class TorrentEngine {
     }
   }
 
-  /** Albums streamed into the session cache this session, with what was downloaded. */
   cachedTorrents(): Array<{
     infoHash: string
     title: string

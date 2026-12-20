@@ -25,7 +25,6 @@ interface Props {
   mood?: ChomuMood
   size?: number
   className?: string
-  /** Bob along to the music */
   dancing?: boolean
   /** Crop to the face (for the logo and player) */
   headOnly?: boolean
@@ -50,10 +49,6 @@ const BADGES: Partial<Record<ChomuMood, string>> = {
   frustrated: '#'
 }
 
-/**
- * Chomusuke, the mascot: the fiery cat with its fish, with a face for each mood (drawn from the same artwork),
- * plus CSS motion — floating with a flickering flame when awake, slow breathing when calm — and a mood badge.
- */
 export function Chomu({ mood = 'idle', size = 160, className = '', dancing = false, headOnly = false, title }: Props) {
   const awake = mood === 'listening' || mood === 'happy'
   const badge = BADGES[mood]

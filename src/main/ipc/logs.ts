@@ -9,10 +9,6 @@ import { handle } from './guard.ts'
 const LEVELS = new Set(['error', 'warn', 'info', 'debug'])
 const MAX_MESSAGE = 4000
 
-/**
- * Lines from the player window into the app log, opening the log folder, saving the log as a file to send on, and
- * the player window reporting that it broke (which ends in the crash dialog).
- */
 export function register(deps: IpcDeps): void {
   const { assertTrustedSender } = deps
   const log = logger('renderer')

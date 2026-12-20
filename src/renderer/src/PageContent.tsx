@@ -43,7 +43,6 @@ interface Props {
   onHome: () => void
 }
 
-/** The page (or loading/error overlay) shown in the content area. */
 export function PageContent(props: Props) {
   const { view, player, ratings, playlists } = props
   switch (view.kind) {

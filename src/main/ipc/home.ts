@@ -1,7 +1,6 @@
 import type { IpcDeps } from './deps.ts'
 import { handle } from './guard.ts'
 
-/** What you played lately, and the Home shelves made from it. */
 export function register(deps: IpcDeps): void {
   const { assertTrustedSender, api } = deps
   handle('history:record', (event, song) => {

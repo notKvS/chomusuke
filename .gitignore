@@ -24,3 +24,6 @@ release/
 
 # Written by semantic-release's dry run in CI
 .next-version
+
+# Written by npm run check:plugins
+plugin-check.json

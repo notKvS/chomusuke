@@ -10,7 +10,6 @@ test('cookies a site sets come back on its next requests, per host', () => {
   assert.equal(jar.header('example.org'), 'bb_session=abc123; bb_guid=xyz')
   assert.equal(jar.header('mirror.example.org'), undefined)
 
-  // A later Set-Cookie replaces the value.
   jar.store('example.org', 'bb_session=def456')
   assert.equal(jar.header('example.org'), 'bb_session=def456; bb_guid=xyz')
 })

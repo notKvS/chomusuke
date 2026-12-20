@@ -22,10 +22,8 @@ if (inElectron) {
   log.eventLogger.startLogging()
 }
 
-/** A logger whose lines are tagged with `scope`, e.g. `[torrent]`. */
 export const logger = (scope: string) => log.scope(scope)
 
-/** The folder the log files are in. */
 export const logDir = (): string => {
   const file = log.transports.file.getFile().path
   return file.slice(0, Math.max(file.lastIndexOf('/'), file.lastIndexOf('\\')))
@@ -41,7 +39,6 @@ const SECRETS: Array<[RegExp, string]> = [
   ]
 ]
 
-/** Removes secrets from a line of log text. */
 export function scrub(text: string): string {
   return SECRETS.reduce((out, [pattern, replacement]) => out.replace(pattern, replacement), text)
 }

@@ -89,8 +89,6 @@
     }
   }
 
-  /* Sakura: blossom-pink petals that sway and spin as they fall. */
-
   .particles--sakura .particle {
     opacity: 0.22;
   }
@@ -131,8 +129,6 @@
     }
   }
 
-  /* Leaves: autumn colours, tumbling. */
-
   .particles--leaves .particle {
     opacity: 0.4;
   }
@@ -164,8 +160,6 @@
     background: linear-gradient(135deg, #c8a24a, #7a5a2a);
   }
 
-  /* Bubbles: hollow rings with a highlight, wobbling as they rise. */
-
   .particles--bubbles .particle {
     opacity: 0.45;
   }
@@ -178,8 +172,6 @@
       radial-gradient(circle, transparent 55%, rgb(var(--accent-soft-rgb) / 0.35) 100%);
     animation-name: sway;
   }
-
-  /* Embers: tiny glowing sparks rising and flickering, like Chomusuke's fire. */
 
   .particles--embers .particle__body {
     border-radius: 50%;
@@ -197,8 +189,6 @@
       transform: translateX(0.625rem) scale(1.15);
     }
   }
-
-  /* Music notes in the accent colours, rocking as they float up. */
 
   .particles--notes .particle {
     opacity: 0.3;
@@ -223,8 +213,6 @@
     color: rgb(var(--accent-2-rgb));
   }
 
-  /* Fireflies: warm dots wandering and pulsing. */
-
   .particles--fireflies .particle__body {
     border-radius: 50%;
     background: radial-gradient(
@@ -247,8 +235,6 @@
       transform: scale(1.1);
     }
   }
-
-  /* Sparkles: four-point stars popping in and out in place. */
 
   .particles--sparkles .particle__body {
     clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);

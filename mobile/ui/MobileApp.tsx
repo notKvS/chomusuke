@@ -16,10 +16,6 @@ import { createNativeAudio } from './native-audio-tauri.ts'
 import { TAB_TITLES, type Tab, tabOf } from './tabs.ts'
 import './mobile.css'
 
-/**
- * The phone shell: the same `useShell` as the desktop `App`, laid out as a top bar with search, the page, a mini player and
- * bottom tabs. The mini player opens Now Playing full screen.
- */
 export function MobileApp() {
   const [toast, setToast] = useToast()
   const [nowPlayingOpen, setNowPlayingOpen] = useState(false)
@@ -80,7 +76,7 @@ export function MobileApp() {
               ratings={ratings}
               playlists={playlists}
               looks={looks}
-              onOpenAlbum={loader.openAlbum}
+              onOpenAlbum={loader.openLoadedAlbum}
               onOpenSearchAlbum={loader.openSearchAlbum}
               onOpenLibraryAlbum={loader.openLibraryAlbum}
               onPlaySong={shell.playSong}

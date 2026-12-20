@@ -11,7 +11,6 @@ const GAP_MS = 1100
 const TIMEOUT_MS = 4000
 const MAX_BYTES = 512 * 1024
 const MAX_REMEMBERED = 300
-/** After a failed lookup, how long before the same artist is asked about again. */
 const RETRY_AFTER_MS = 5 * 60_000
 
 /** An artist on MusicBrainz: nothing (no `mbid`, no tags) when they couldn't be found for sure. */
@@ -54,7 +53,6 @@ export function artistFromSearch(artist: string, body: unknown): ArtistInfo {
 }
 
 interface Lookup {
-  /** The parsed answer for a MusicBrainz artist search. */
   fetchBody?: (url: URL, signal?: AbortSignal) => Promise<unknown>
   now?: () => number
   sleep?: (ms: number) => Promise<void>

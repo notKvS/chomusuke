@@ -3,6 +3,7 @@ import type { DiscordStatus, SharingSettings as Sharing } from '../../../../shar
 import { formatBytes, formatSpeed } from '../../format'
 import { useLibrary } from '../../useLibrary'
 import { radioEnabled, setRadioEnabled } from '../../useRadio'
+import { Select } from '../controls/Select'
 import { SettingRow } from '../controls/SettingRow'
 import { Switch } from '../controls/Switch'
 import { Icon } from '../Icon'
@@ -23,7 +24,6 @@ const STREAM_CACHE_SIZES = [1, 2, 5, 10, 20]
 
 const POLL_MS = 2000
 
-/** Whether the Discord status is getting through, checked while it's switched on. */
 function DiscordStatusLine({ enabled }: { enabled: boolean }) {
   const [status, setStatus] = useState<DiscordStatus | null>(null)
 
@@ -56,7 +56,6 @@ function DiscordStatusLine({ enabled }: { enabled: boolean }) {
   )
 }
 
-/** What Home knows about what you play, and a way to forget it. */
 function HistorySettings() {
   const [size, setSize] = useState<number | null>(null)
   const [radio, setRadio] = useState(radioEnabled)
@@ -99,7 +98,6 @@ function HistorySettings() {
   )
 }
 
-/** Seeding settings, and the space kept for music you've streamed. */
 export function SharingSettings({ onOpenAlbum }: { onOpenAlbum: (infoHash: string) => void }) {
   const { library, error, apply, remove } = useLibrary()
 
@@ -153,19 +151,13 @@ export function SharingSettings({ onOpenAlbum }: { onOpenAlbum: (infoHash: strin
             hint="Leave room for everything else on your connection."
             off={!sharing.enabled}
           >
-            <select
-              className="sharing__select"
-              value={sharing.uploadLimitKBps}
+            <Select
+              value={String(sharing.uploadLimitKBps)}
               disabled={!sharing.enabled}
-              onChange={e => void setSharing({ uploadLimitKBps: Number(e.target.value) })}
-              aria-label="Upload speed limit"
-            >
-              {UPLOAD_LIMITS.map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
+              onChange={value => void setSharing({ uploadLimitKBps: Number(value) })}
+              label="Upload speed limit"
+              options={UPLOAD_LIMITS.map(([value, label]) => ({ value: String(value), label }))}
+            />
           </SettingRow>
           <p className="sharing__stats">
             <Icon name="upload" size={18} />
@@ -194,19 +186,13 @@ export function SharingSettings({ onOpenAlbum }: { onOpenAlbum: (infoHash: strin
             hint="When it's full, the albums you played longest ago make room. Saved albums don't count."
             off={!sharing.seedStreamed}
           >
-            <select
-              className="sharing__select"
-              value={sharing.streamCacheGB}
+            <Select
+              value={String(sharing.streamCacheGB)}
               disabled={!sharing.seedStreamed}
-              onChange={e => void setSharing({ streamCacheGB: Number(e.target.value) })}
-              aria-label="Space for streamed music"
-            >
-              {STREAM_CACHE_SIZES.map(gb => (
-                <option key={gb} value={gb}>
-                  {gb} GB
-                </option>
-              ))}
-            </select>
+              onChange={value => void setSharing({ streamCacheGB: Number(value) })}
+              label="Space for streamed music"
+              options={STREAM_CACHE_SIZES.map(gb => ({ value: String(gb), label: `${gb} GB` }))}
+            />
           </SettingRow>
         </div>
 
