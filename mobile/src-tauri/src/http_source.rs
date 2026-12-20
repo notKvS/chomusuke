@@ -1501,6 +1501,44 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn pieces_get_no_sign_in_when_the_track_s_url_redirected_to_a_playlist_on_another_host() {
+        let seen = Seen::default();
+        let b = spawn(
+            Router::new()
+                .route("/p.m3u8", playlist_route(vod("seg0.m4s", &[])))
+                .route("/seg0.m4s", get(record))
+                .with_state(seen.clone()),
+        )
+        .await;
+        let a = spawn(Router::new().route(
+            "/start",
+            get(move || async move {
+                (
+                    StatusCode::FOUND,
+                    [(header::LOCATION, format!("http://{b}/p.m3u8"))],
+                )
+            }),
+        ))
+        .await;
+        let albums = local();
+        let track = HttpFile {
+            headers: vec![
+                ("cookie".into(), "a=b".into()),
+                ("authorization".into(), "Bearer t".into()),
+            ],
+            ..hls_file(&format!("http://{a}/start"))
+        };
+        albums.insert(ID.into(), vec![track]).unwrap();
+
+        assert_eq!(fetch(&albums, 0, None).await.0, StatusCode::OK);
+        assert_eq!(part(&albums, 0, 0, None).await.0, StatusCode::OK);
+        let seen = seen.lock().unwrap();
+        assert_eq!(seen.len(), 1);
+        assert!(!seen[0].contains_key(header::COOKIE));
+        assert!(!seen[0].contains_key(header::AUTHORIZATION));
+    }
+
+    #[tokio::test]
     async fn refuses_playlists_it_cannot_serve() {
         let big = format!("#EXTM3U\n#EXT-X-ENDLIST\n#{}\n", "x".repeat(1_048_577));
         let master = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nlow.m3u8\n".to_string();

@@ -394,3 +394,62 @@ test('sign-in headers go to pieces on the playlist’s host but not to pieces on
     other.close()
   }
 })
+
+test('pieces on the track’s origin get no sign-in headers when the playlist came from elsewhere', async () => {
+  const hls = source()
+  hls.load({
+    ...hlsPlayable(`${base}/hls/pl`, HLS_MIME),
+    tracks: [{ title: 'Song', url: `${base}/start`, mime: HLS_MIME, headers: { Cookie: 'a=b' } }]
+  })
+  // The playlist's final address (after a redirect) is on another origin than the track's.
+  hls.seedPlaylist(
+    ID,
+    0,
+    `#EXTM3U\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXTINF:1,\n${base}/hls/seg1.m4s\n`,
+    'http://127.0.0.1:1/p.m3u8'
+  )
+  await hls.resolveFile(ID, 0, 0)
+  const asked = seen.findLast(s => s.url === '/hls/seg1.m4s')
+  assert.ok(asked)
+  assert.equal(asked.cookie, undefined)
+})
+
+test('pieces get no sign-in headers when the track’s URL redirected to a playlist on another host', async () => {
+  const cookies: Array<string | undefined> = []
+  const other = http.createServer((req, res) => {
+    if (req.url === '/pl.m3u8') {
+      res
+        .writeHead(200, { 'Content-Type': HLS_MIME })
+        .end('#EXTM3U\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXTINF:1,\nseg.m4s\n#EXT-X-ENDLIST\n')
+      return
+    }
+    cookies.push(req.headers.cookie)
+    res.writeHead(206, { 'Content-Range': `bytes 0-0/${DATA.length}`, 'Content-Length': 1 }).end(DATA.subarray(0, 1))
+  })
+  await new Promise<void>(resolve => other.listen(0, '127.0.0.1', resolve))
+  const elsewhere = `http://127.0.0.1:${(other.address() as AddressInfo).port}`
+  const home = http.createServer((_req, res) => res.writeHead(302, { Location: `${elsewhere}/pl.m3u8` }).end())
+  await new Promise<void>(resolve => home.listen(0, '127.0.0.1', resolve))
+  try {
+    const hls = source()
+    hls.load({
+      ...hlsPlayable(`${base}/hls/pl`, HLS_MIME),
+      tracks: [
+        {
+          title: 'Song',
+          url: `http://127.0.0.1:${(home.address() as AddressInfo).port}/start`,
+          mime: HLS_MIME,
+          headers: { Cookie: 'a=b', Authorization: 'Bearer t' }
+        }
+      ]
+    })
+    assert.ok((await text(await hls.resolveFile(ID, 0))).includes(`/media/token/${ID}/0/0`))
+    await hls.resolveFile(ID, 0, 0)
+    assert.deepEqual(cookies, [undefined])
+  } finally {
+    for (const server of [home, other]) {
+      server.closeAllConnections()
+      server.close()
+    }
+  }
+})

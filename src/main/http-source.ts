@@ -126,7 +126,7 @@ export class HttpSource {
     let piece = playlist.pieces.get(part)
     if (!piece) {
       const created: Entry = {
-        track: { title: entry.track.title, url, headers: this.pieceHeaders(entry.track.headers, url, playlist.origin) },
+        track: { title: entry.track.title, url, headers: this.pieceHeaders(entry.track, url, playlist.origin) },
         mime: part === 0 && playlist.mapFirst ? 'audio/mp4' : pieceMime(url),
         refresh: async () => {
           const fresh = await this.playlistOf(entry, infoHash, fileIndex, true)
@@ -134,7 +134,7 @@ export class HttpSource {
           created.track = {
             ...created.track,
             url: next,
-            headers: this.pieceHeaders(entry.track.headers, next, fresh.origin)
+            headers: this.pieceHeaders(entry.track, next, fresh.origin)
           }
         }
       }
@@ -144,13 +144,14 @@ export class HttpSource {
     return this.fileOf(piece, what, await this.probe(piece, what))
   }
 
-  /** The track's headers for a piece; Cookie and Authorization stay with the playlist's own origin. */
-  private pieceHeaders(
-    headers: Record<string, string> | undefined,
-    pieceUrl: string,
-    playlistOrigin: string
-  ): Record<string, string> | undefined {
-    if (!headers || new URL(pieceUrl).origin === playlistOrigin) return headers
+  /**
+   * The track's headers for a piece; Cookie and Authorization only go to a piece on the origin of both the track and
+   * the playlist.
+   */
+  private pieceHeaders(track: HttpTrack, pieceUrl: string, playlistOrigin: string): Record<string, string> | undefined {
+    const { headers } = track
+    const origin = new URL(pieceUrl).origin
+    if (!headers || (origin === playlistOrigin && origin === new URL(track.url).origin)) return headers
     return Object.fromEntries(Object.entries(headers).filter(([name]) => !/^(cookie|authorization)$/i.test(name)))
   }
 
