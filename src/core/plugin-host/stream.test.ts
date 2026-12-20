@@ -48,6 +48,22 @@ test('stream results need a title and an id, and the id is the only locator kept
   assert.throws(() => sanitizeStreamResults({ not: 'a list' }, manifest))
 })
 
+test('a result marked as a song stays one; anything else is an album', () => {
+  const albums = sanitizeStreamResults(
+    [
+      { id: 's', title: 'Song', kind: 'song' },
+      { id: 'a', title: 'Album', kind: 'album' },
+      { id: 'x', title: 'Odd', kind: 'playlist' },
+      { id: 'n', title: 'Unmarked' }
+    ],
+    manifest
+  )
+  assert.deepEqual(
+    albums.map(a => a.kind),
+    ['song', undefined, undefined, undefined]
+  )
+})
+
 test('tracks must be https on a declared host; headers are limited to the allow-list', () => {
   const album = sanitizeStreamAlbum(
     {

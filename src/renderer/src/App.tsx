@@ -83,7 +83,7 @@ export function App() {
           playlists={playlists.playlists}
           onOpenPlaylist={goPlaylist}
           onCreatePlaylist={createPlaylist}
-          onOpenAlbum={loader.openAlbum}
+          onOpenAlbum={loader.openLoadedAlbum}
           onOpenFile={loader.openFile}
         />
         <main className="content" ref={nav.contentRef} onScroll={e => nav.rememberScroll(e.currentTarget.scrollTop)}>
@@ -96,7 +96,7 @@ export function App() {
             ratings={ratings}
             playlists={playlists}
             looks={looks}
-            onOpenAlbum={loader.openAlbum}
+            onOpenAlbum={loader.openLoadedAlbum}
             onOpenSearchAlbum={loader.openSearchAlbum}
             onOpenLibraryAlbum={loader.openLibraryAlbum}
             onPlaySong={shell.playSong}

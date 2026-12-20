@@ -67,6 +67,7 @@ export function toResult(track: ScTrack): StreamResult | undefined {
   const date = track.release_date ?? track.created_at
   return {
     id: String(track.id),
+    kind: 'song',
     title: track.title,
     artist: track.publisher_metadata?.artist ?? track.user?.username,
     year: /^\d{4}/.exec(date ?? '')?.[0],

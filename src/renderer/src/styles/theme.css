@@ -1,7 +1,7 @@
 /* ==========================================================================
    Customisable theme layer. Tokens come from src/renderer/src/theme/appearance.ts and are written to <html>
-   together with data-* attributes (mode, background, surface, button shape/style, motion). With the default
-   settings ("Night Violet", classic surfaces, pill gradient buttons) nothing here changes the look.
+   together with data-* attributes (mode, background, surface, button shape/style, motion). With the
+   Night Violet theme (classic surfaces, pill gradient buttons) nothing here changes the look.
    ========================================================================== */
 
 @layer theme {

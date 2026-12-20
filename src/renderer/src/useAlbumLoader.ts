@@ -1,16 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Album, LoadResult, SearchAlbum } from '../../shared/types'
 import type { Overlay } from './navigation'
+import { isSingleSong, isSong } from './songs'
 import type { Navigation } from './useNavigation'
 
 export type Autoplay = boolean | { key: string }
-
-/**
- * Playing a chart song starts its own track, wherever it is in the torrent that was found for it. An empty key
- * matches no track, so if the song couldn't be spotted the album opens with a note instead of playing track 1.
- */
-const chartAutoplay = (album: SearchAlbum, autoplay: Autoplay, startKey: string | undefined): Autoplay =>
-  album.chart === 'song' && autoplay === true ? { key: startKey ?? '' } : autoplay
 
 /** Albums loaded this session, newest first (the sidebar list and Home's "Listen again"). */
 export function useLoadedAlbums() {
@@ -51,16 +45,19 @@ export function useAlbumLoader({
   loaded: LoadedAlbums
   nav: Pick<Navigation, 'navigate' | 'setOverlay' | 'beginLoad'>
   play: (album: Album, index: number) => void
-  setToast: (message: string) => void
+  setToast: (message: string | null) => void
 }) {
   const { setAlbums, addAlbum, findAlbum } = loaded
   const { navigate, setOverlay, beginLoad } = nav
   const sourceToHash = useRef(new Map<string, string>())
   /** For chart songs: the track the song turned out to be, by search-result id. */
   const startKeys = useRef(new Map<string, string>())
+  /** Bumped by every play asked for, so a song still loading doesn't take over from a later choice. */
+  const playRequest = useRef(0)
 
   const showAlbum = useCallback(
     (album: Album, autoplay: Autoplay) => {
+      if (autoplay !== false) playRequest.current += 1
       addAlbum(album)
       navigate({ kind: 'album', infoHash: album.infoHash })
       if (autoplay === true) play(album, 0)
@@ -126,20 +123,56 @@ export function useAlbumLoader({
     [runLoad, showKnown, showLoaded]
   )
 
+  /**
+   * Plays one song of an album where the listener is: the track `key`, or the first. The album stays one click
+   * away, from the player. Without that track the album page opens instead.
+   */
+  const playTrack = useCallback(
+    (album: Album, key: string | undefined) => {
+      const track = key === undefined ? album.tracks[0] : album.tracks.find(t => t.key === key)
+      if (!track) return showAlbum(album, { key: key ?? '' })
+      addAlbum(album)
+      play({ ...album, tracks: [track] }, 0)
+    },
+    [addAlbum, play, showAlbum]
+  )
+
+  /**
+   * Plays a song with no album page: a song result, a chart song (the track it turned out to be, wherever it is in
+   * the torrent found for it), or a song inside an album's torrent (`key`). A chart song that couldn't be spotted
+   * in what was found has an empty key, which matches no track: its album opens instead of playing track 1.
+   */
+  const playSongResult = useCallback(
+    (album: SearchAlbum, key?: string) => {
+      const request = ++playRequest.current
+      const wanted = () => key ?? (album.chart === 'song' ? (startKeys.current.get(album.id) ?? '') : undefined)
+      const known = findAlbum(sourceToHash.current.get(album.id))
+      if (known) return playTrack(known, wanted())
+      setToast(album.chart ? `Finding “${album.title}”…` : `Loading “${album.title}”…`)
+      void window.chomusuke.openResult(album.id).then(result => {
+        if (request !== playRequest.current) return
+        if (!result.ok) return setToast(result.error)
+        if (result.startKey) startKeys.current.set(album.id, result.startKey)
+        sourceToHash.current.set(album.id, result.album.infoHash)
+        setToast(result.notice ?? null)
+        playTrack({ ...result.album, coverUrl: album.artwork ?? result.album.coverUrl }, wanted())
+      })
+    },
+    [findAlbum, playTrack, setToast]
+  )
+
   const openSearchAlbum = useCallback(
     (album: SearchAlbum, autoplay: Autoplay) => {
-      if (showKnown(album.id, chartAutoplay(album, autoplay, startKeys.current.get(album.id)))) return
+      if (isSong(album)) return playSongResult(album)
+      if (showKnown(album.id, autoplay)) return
       void runLoad(
         () => window.chomusuke.openResult(album.id),
         { title: album.title, artist: album.artist, artwork: album.artwork, finding: album.chart !== undefined },
-        (loaded, startKey) => {
-          if (startKey) startKeys.current.set(album.id, startKey)
-          showLoaded(album.id, loaded, album.artwork, chartAutoplay(album, autoplay, startKey))
-        },
+        loaded => showLoaded(album.id, loaded, album.artwork, autoplay),
         () => openSearchAlbum(album, autoplay)
       )
     },
-    [runLoad, showKnown, showLoaded]
+    [runLoad, showKnown, showLoaded, playSongResult]
   )
 
   const openFile = useCallback(() => {
@@ -174,8 +207,30 @@ export function useAlbumLoader({
     [showAlbum, findAlbum]
   )
 
+  /** An album loaded this session: a single song plays where the listener is, an album opens its page. */
+  const openLoadedAlbum = useCallback(
+    (infoHash: string, autoplay = false) => {
+      const album = findAlbum(infoHash)
+      if (!album) return
+      if (isSingleSong(album)) {
+        playRequest.current += 1
+        playTrack(album, undefined)
+      } else showAlbum(album, autoplay)
+    },
+    [findAlbum, playTrack, showAlbum]
+  )
+
   /** The info hash of the album loaded from a link or search result, if it has been. */
   const hashFor = useCallback((source: string) => sourceToHash.current.get(source), [])
 
-  return { loadSource, openSearchAlbum, openFile, openLibraryAlbum, openAlbum, hashFor }
+  return {
+    loadSource,
+    openSearchAlbum,
+    playSongResult,
+    openFile,
+    openLibraryAlbum,
+    openAlbum,
+    openLoadedAlbum,
+    hashFor
+  }
 }

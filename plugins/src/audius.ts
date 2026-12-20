@@ -31,6 +31,7 @@ function toResult(track: AudiusTrack): StreamResult | undefined {
   if (!track.id || !track.title || track.is_streamable === false) return undefined
   return {
     id: track.id,
+    kind: 'song',
     title: track.title,
     artist: track.user?.name,
     year: track.release_date?.slice(0, 4),

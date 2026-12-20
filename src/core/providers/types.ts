@@ -63,6 +63,8 @@ export interface ProviderAlbum {
   tags?: string[]
   /** Set for chart entries: an album or a song that opens by searching the providers for it. */
   chart?: 'album' | 'song'
+  /** A single song (a stream plugin says so): it plays where the listener is, with no album page. */
+  kind?: 'song'
 }
 
 export interface ProviderSong {

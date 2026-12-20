@@ -70,6 +70,8 @@ export interface ChartPlugin {
  */
 export interface StreamResult {
   id: string
+  /** `song` for a single song: the app plays it where the listener is instead of opening an album page. */
+  kind?: 'song' | 'album'
   title: string
   artist?: string
   year?: string

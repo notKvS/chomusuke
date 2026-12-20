@@ -142,7 +142,7 @@ function createWindow(): BrowserWindow {
     minWidth: 940,
     minHeight: 600,
     show: false,
-    backgroundColor: '#0d0a1a',
+    backgroundColor: '#000000',
     title: 'Chomusuke',
     // .ico carries 16–256px sizes so the taskbar and title bar get a crisp icon on Windows.
     icon: path.join(

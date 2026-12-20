@@ -76,7 +76,7 @@ export function MobileApp() {
               ratings={ratings}
               playlists={playlists}
               looks={looks}
-              onOpenAlbum={loader.openAlbum}
+              onOpenAlbum={loader.openLoadedAlbum}
               onOpenSearchAlbum={loader.openSearchAlbum}
               onOpenLibraryAlbum={loader.openLibraryAlbum}
               onPlaySong={shell.playSong}

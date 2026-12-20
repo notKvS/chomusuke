@@ -336,7 +336,13 @@ async function search(query: string): Promise<{ results: StreamResult[]; hasMore
     if (!item.id || !item.title) continue
     const artists = item.artists?.map(artist => artist.name).join(', ')
     const largest = [...item.thumbnails].sort((a, b) => b.width - a.width)[0]
-    results.push({ id: item.id, title: item.title, artist: artists || undefined, artwork: bigger(largest?.url) })
+    results.push({
+      id: item.id,
+      kind: 'song',
+      title: item.title,
+      artist: artists || undefined,
+      artwork: bigger(largest?.url)
+    })
   }
   return { results, hasMore: false }
 }

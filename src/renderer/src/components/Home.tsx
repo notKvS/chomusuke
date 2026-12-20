@@ -1,4 +1,5 @@
 import type { Album, SearchAlbum } from '../../../shared/types'
+import { isSingleSong } from '../songs'
 import { ArtistLink } from './ArtistLink'
 import { Card } from './Card'
 import { HomeShelves } from './HomeShelves'
@@ -56,8 +57,13 @@ export function Home({ albums, onOpenAlbum, onOpenSearchAlbum }: Props) {
                 key={album.infoHash}
                 artwork={album.coverUrl}
                 title={album.title}
-                subtitle={<>Album • {album.artist ? <ArtistLink name={album.artist} /> : 'Unknown artist'}</>}
-                subtitleText={`Album • ${album.artist ?? 'Unknown artist'}`}
+                subtitle={
+                  <>
+                    {isSingleSong(album) ? 'Song' : 'Album'} •{' '}
+                    {album.artist ? <ArtistLink name={album.artist} /> : 'Unknown artist'}
+                  </>
+                }
+                subtitleText={`${isSingleSong(album) ? 'Song' : 'Album'} • ${album.artist ?? 'Unknown artist'}`}
                 onOpen={autoplay => onOpenAlbum(album.infoHash, autoplay)}
               />
             ))}

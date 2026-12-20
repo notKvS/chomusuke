@@ -338,6 +338,7 @@ export function sanitizeStreamResults(raw: unknown, manifest: PluginManifest): P
     seen.add(id)
     albums.push({
       ref: JSON.stringify({ id }),
+      ...(item.kind === 'song' ? { kind: 'song' as const } : {}),
       title,
       artist: text(item.artist, 120),
       year: yearOf(item.year),

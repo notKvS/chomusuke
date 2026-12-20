@@ -134,7 +134,9 @@ export function PlayerBar({
                 {' • '}
               </>
             )}
-            {[state.album.title, queue && `from ${queue.label}`].filter(Boolean).join(' • ')}
+            <span className="player__album">
+              {[state.album.title, queue && `from ${queue.label}`].filter(Boolean).join(' • ')}
+            </span>
           </span>
         </span>
       </div>

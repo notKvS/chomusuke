@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { COUNTRIES, LANGUAGES } from '../../../shared/regions'
 import type { ExploreOverview, ExploreSource, ProviderSection, SearchAlbum } from '../../../shared/types'
+import { Select } from './controls/Select'
 import { defaultRegion, retryRegion, storedCategory } from './explore-choice'
 import { Icon } from './Icon'
 import { Sticker } from './mascot/Sticker'
@@ -112,27 +113,23 @@ function RegionPicker({
 }) {
   const worldwide = source.region?.worldwide ?? false
   return (
-    <label className="explore__region">
+    <div className="explore__region">
       <span>Country</span>
-      <select value={choice} onChange={e => onChoice(e.target.value)} aria-label={`${source.name} country`}>
-        <option value={DEFAULT_CHOICE}>Default{fallback === undefined ? '' : ` (${countryName(fallback)})`}</option>
-        {worldwide && <option value="worldwide">Worldwide</option>}
-        <optgroup label="Country">
-          {COUNTRIES.map(c => (
-            <option key={c.code} value={`c:${c.code}`}>
-              {c.name}
-            </option>
-          ))}
-        </optgroup>
-        <optgroup label="Language (the country where it's most listened to)">
-          {LANGUAGES.map(l => (
-            <option key={l.id} value={`l:${l.id}`}>
-              {l.name} — {countryName(l.country)}
-            </option>
-          ))}
-        </optgroup>
-      </select>
-    </label>
+      <Select
+        value={choice}
+        onChange={onChoice}
+        label={`${source.name} country`}
+        options={[
+          { value: DEFAULT_CHOICE, label: `Default${fallback === undefined ? '' : ` (${countryName(fallback)})`}` },
+          ...(worldwide ? [{ value: 'worldwide', label: 'Worldwide' }] : []),
+          { label: 'Country', options: COUNTRIES.map(c => ({ value: `c:${c.code}`, label: c.name })) },
+          {
+            label: "Language (the country where it's most listened to)",
+            options: LANGUAGES.map(l => ({ value: `l:${l.id}`, label: `${l.name} — ${countryName(l.country)}` }))
+          }
+        ]}
+      />
+    </div>
   )
 }
 

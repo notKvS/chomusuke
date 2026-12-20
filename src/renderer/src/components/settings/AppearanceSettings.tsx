@@ -332,27 +332,6 @@ export function AppearanceSettings({ controls }: { controls: AppearanceControls 
               onChange={buttonStyle => update({ buttonStyle })}
             />
           </SettingField>
-          <SettingField label="Preview">
-            <div className="button-preview">
-              <button type="button" className="big-play" aria-label="Sample play button">
-                <Icon name="play" size={28} />
-              </button>
-              <button type="button" className="solid-button">
-                Primary
-              </button>
-              <button type="button" className="ghost-button">
-                Secondary
-              </button>
-              <span className="chips">
-                <button type="button" className="chip is-active">
-                  Chip
-                </button>
-                <button type="button" className="chip">
-                  Chip
-                </button>
-              </span>
-            </div>
-          </SettingField>
         </div>
       </section>
 

@@ -90,6 +90,21 @@
     text-overflow: ellipsis;
   }
 
+  /* An artist link is a button: one box, which the ellipsis would hide whole ("Song • …"). Such a line is laid out
+     as a row instead, and the name itself shortens. */
+  .card__subtitle:has(.artist-link) {
+    display: flex;
+    align-items: baseline;
+    column-gap: 0.3em;
+  }
+
+  .card__subtitle > .artist-link {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
   .card__tags {
     display: flex;
     flex-wrap: wrap;

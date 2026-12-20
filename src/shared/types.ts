@@ -240,6 +240,8 @@ export interface SearchAlbum {
    * it, and for a song the load result says which track it is (`startKey`).
    */
   chart?: 'album' | 'song'
+  /** A single song: it plays where the listener is, with no album page. */
+  kind?: 'song'
 }
 
 export interface SearchSong {

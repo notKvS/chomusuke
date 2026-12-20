@@ -48,7 +48,7 @@ export function useShell(setToast: (message: string | null) => void, createAudio
     return radio.start({ title: track.title, artist: track.artist ?? state.album?.artist })
   }
   const loader = useAlbumLoader({ loaded, nav, play: queue.playAlbumAt, setToast })
-  const { loadSource, openSearchAlbum, hashFor } = loader
+  const { loadSource, playSongResult, hashFor } = loader
   const { searches, runSearch } = useSearches({ page: nav.page, nav })
 
   /** A search, or a magnet link, info hash or torrent URL to open. */
@@ -62,9 +62,9 @@ export function useShell(setToast: (message: string | null) => void, createAudio
     (song: SearchSong) => {
       const hash = hashFor(song.album.id)
       if (hash && player.state.album?.infoHash === hash && player.track?.key === song.key) return toggle()
-      openSearchAlbum(song.album, { key: song.key })
+      playSongResult(song.album, song.key)
     },
-    [hashFor, openSearchAlbum, player.state.album, player.track, toggle]
+    [hashFor, playSongResult, player.state.album, player.track, toggle]
   )
 
   const isSongPlaying = (song: SearchSong): boolean =>

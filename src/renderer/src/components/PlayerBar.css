@@ -202,6 +202,20 @@
     color: var(--text-2);
   }
 
+  /* As on cards: the artist link would vanish whole behind the ellipsis, so the line is a row and each part shortens. */
+  .player__subtitle:has(.artist-link) {
+    display: flex;
+    align-items: baseline;
+    column-gap: 0.3em;
+  }
+
+  .player__subtitle > :is(.artist-link, .player__album) {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
   .player__side {
     display: flex;
     align-items: center;
