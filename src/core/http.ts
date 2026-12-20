@@ -27,7 +27,6 @@ export interface CappedFetchOptions {
   maxBytes: number
   timeoutMs: number
   accept?: string
-  /** Extra request headers, e.g. the User-Agent an API asks for. */
   headers?: Record<string, string>
   /** Every hop (including redirects) must land on an allowed host. */
   allowHost?: (hostname: string) => boolean

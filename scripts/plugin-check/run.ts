@@ -91,7 +91,6 @@ function trackHeaders(headers: Record<string, string> | undefined): Record<strin
   return out
 }
 
-/** Up to the first 1 KB of the body, then the rest is dropped. */
 async function firstBytes(res: Response): Promise<number> {
   const reader = res.body?.getReader()
   if (!reader) return 0

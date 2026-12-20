@@ -6,7 +6,6 @@ import type { CoreApi, CoreApiDeps } from './deps.ts'
 
 const log = logger('sources')
 
-/** Runs a settings change and answers with the updated list of sources, or a message to show. */
 export async function settingsResult(
   work: () => Promise<unknown>,
   store: ProviderSettingsStore
@@ -21,10 +20,7 @@ export async function settingsResult(
   }
 }
 
-/**
- * Managing sources: Torznab indexers, and testing one. The providers are built once here, so search has its sources
- * from the start, and again after every change.
- */
+/** The providers are built once here, so search has its sources from the start, and again after every change. */
 export function createProvidersApi(
   deps: Pick<CoreApiDeps, 'settings' | 'rebuildProviders'>
 ): Pick<

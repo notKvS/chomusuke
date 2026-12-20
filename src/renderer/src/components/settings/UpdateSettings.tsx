@@ -30,7 +30,6 @@ function describe(status: UpdateStatus, selfUpdate: boolean): Status | null {
   }
 }
 
-/** The installed version, and checking for (and installing) a newer one. */
 export function UpdateSettings() {
   const update = useUpdate()
   const { library, apply } = useLibrary()

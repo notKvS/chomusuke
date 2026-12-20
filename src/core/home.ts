@@ -19,7 +19,6 @@ const GENRES: Array<[category: string, tag: RegExp]> = [
   ['pop', /\bpop\b|singer-songwriter/]
 ]
 
-/** The genre category for an artist's tags (most agreed-on first), if the chart has one for it. */
 export function genreCategory(tags: string[], available: ReadonlySet<string>): string | undefined {
   for (const tag of tags) {
     const match = GENRES.find(([, pattern]) => pattern.test(tag))

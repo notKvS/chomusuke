@@ -8,7 +8,6 @@ import './SourcesSettings.css'
 
 const EMPTY_FORM: TorznabForm = { name: '', url: '', apiKey: '' }
 
-/** The installed providers and charts, with what to do to them; shared by the Charts and Plugins tabs. */
 function useProviders() {
   const [providers, setProviders] = useState<ProviderSettingsView[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -116,7 +115,6 @@ function ErrorLine({ error }: { error: string | null }) {
   )
 }
 
-/** Charts: the data sources behind Explore. They only list music; plugins find and play it. */
 export function ChartsSettings() {
   const { providers, error, apply, rowActions } = useProviders()
   const charts = providers.filter(p => p.type === 'plugin' && p.chart)
@@ -136,7 +134,6 @@ export function ChartsSettings() {
   )
 }
 
-/** Plugins: where music is found and played from. */
 export function PluginsSettings() {
   const { providers, error, apply, toggle, remove, reorder, rowActions } = useProviders()
   const [editing, setEditing] = useState<TorznabForm | null>(null)
@@ -213,11 +210,9 @@ interface PluginRowsProps {
   apply: (response: ProvidersResponse) => boolean
   onToggle: (provider: ProviderSettingsView) => void
   onRemove: (provider: ProviderSettingsView) => void
-  /** Rows can be dragged into a new order when this is given. */
   onReorder?: (ids: string[]) => void
 }
 
-/** Installed plugins (providers or charts), each with Test, a setup window for its options, and Remove. */
 function PluginRows({ plugins, apply, onToggle, onRemove, onReorder }: PluginRowsProps) {
   const { rowProps, gripProps } = useDragOrder(plugins, onReorder)
   const [setup, setSetup] = useState<{ id: string; enableAfter: boolean } | null>(null)
@@ -313,7 +308,6 @@ function PluginRows({ plugins, apply, onToggle, onRemove, onReorder }: PluginRow
   )
 }
 
-/** Installs plugins from a repository manifest; each runs in a sandbox. */
 function InstallPlugins({ kind, apply }: { kind: PluginKind; apply: (response: ProvidersResponse) => boolean }) {
   const [url, setUrl] = useState('')
   const [status, setStatus] = useState<Status | null>(null)
@@ -356,10 +350,8 @@ function InstallPlugins({ kind, apply }: { kind: PluginKind; apply: (response: P
 
 interface RowProps {
   provider: ProviderSettingsView
-  /** Shown before the icon, e.g. a drag handle */
   leading?: ReactNode
   description: string
-  /** Optional longer text under the description, wrapped. */
   note?: string
   onToggle: () => void
   onTest?: () => void

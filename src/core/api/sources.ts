@@ -13,7 +13,6 @@ const log = logger('ipc')
 
 const MAX_HINT_LENGTH = 200
 
-/** Title/artist hints from the renderer: trimmed, length-limited strings or nothing. */
 export function sanitizeHints(raw: unknown): SourceHints {
   if (!raw || typeof raw !== 'object') return {}
   const pick = (value: unknown): string | undefined =>
@@ -22,7 +21,6 @@ export function sanitizeHints(raw: unknown): SourceHints {
   return { title: pick(title), artist: pick(artist) }
 }
 
-/** Runs an album load for the renderer, turning failures into a message it can show. */
 export async function toResult(touch: CoreApiDeps['touchAlbum'], work: () => Promise<Album>): Promise<LoadResult> {
   try {
     const album = await work()
@@ -36,10 +34,6 @@ export async function toResult(touch: CoreApiDeps['touchAlbum'], work: () => Pro
   }
 }
 
-/**
- * Opens what a provider found: its torrent (then adding its song details, titles and durations, if it has any), or
- * its http tracks.
- */
 export async function playableToAlbum(
   sources: Pick<CoreApiDeps, 'torrents' | 'httpSource'>,
   playable: Playable
@@ -54,7 +48,6 @@ export async function playableToAlbum(
   return (info && torrents.annotate(album.infoHash, info)) || album
 }
 
-/** Opening a magnet or torrent link, or a saved song. */
 export function createSourcesApi(
   deps: Pick<CoreApiDeps, 'torrents' | 'httpSource' | 'registry' | 'touchAlbum'>
 ): Pick<CoreApi, 'loadSource' | 'openSong'> {

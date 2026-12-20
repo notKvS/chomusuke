@@ -157,7 +157,6 @@ export class SeedLibrary {
     return this.settings
   }
 
-  /** Store folder for an album's files. */
   dataPath(infoHash: string): string {
     if (!isInfoHash(infoHash)) throw new LibraryError('Invalid album id.')
     return path.join(this.dataDir, infoHash)
@@ -194,7 +193,6 @@ export class SeedLibrary {
     return [...this.streamed.values()].sort(newestFirst)
   }
 
-  /** Kept (not streamed) */
   has(infoHash: string): boolean {
     return this.kept.has(infoHash)
   }

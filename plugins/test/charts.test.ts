@@ -145,8 +145,6 @@ test('ListenBrainz: songs carry their release; bad cover ids give no artwork', (
   assert.equal(coverArt({ caa_release_mbid: '909d000d-56e9-4b38-aa3f-008d38436ea2' }), undefined)
 })
 
-// --- Spotify ---
-
 test('Spotify: categories match the manifest; global charts from the official feed', () => {
   assert.deepEqual(
     manifest('spotify-charts').categories.map(c => c.id),
@@ -227,8 +225,6 @@ test('Spotify: kworb rows get their cover from oEmbed, served from i.scdn.co', (
   assert.equal(oembedCover({ thumbnail_url: 'https://evil.example/x.jpg' }), undefined)
   assert.equal(oembedCover({}), undefined)
 })
-
-// --- YouTube Music ---
 
 const ytFixture = (name: string) =>
   JSON.parse(readFileSync(path.join(import.meta.dirname, 'fixtures', 'youtube-music-charts', name), 'utf8'))

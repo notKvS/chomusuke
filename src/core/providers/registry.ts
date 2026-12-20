@@ -10,7 +10,6 @@ import type { MusicProvider, Playable, ProviderAlbum, ProviderResults } from './
 const log = logger('search')
 
 const PROVIDER_TIMEOUT_MS = 25_000
-/** How long a chart shelf waits for missing covers before showing what it has. */
 const COVERS_TIMEOUT_MS = 8000
 const MAX_REMEMBERED_RESULTS = 5000
 const RESULT_ID = /^[a-z0-9-]{1,40}:[a-f0-9]{24}$/
@@ -24,7 +23,6 @@ export const MAX_PAGE = 20
 
 type Candidate = { provider: MusicProvider; album: ProviderAlbum }
 
-/** Adds covers to chart entries that came without one (see covers.ts). */
 export type CoverFill = (albums: ProviderAlbum[], signal: AbortSignal) => Promise<ProviderAlbum[]>
 
 /**
@@ -237,7 +235,6 @@ export class ProviderRegistry {
     return this.torrentProviders().filter(p => (p.delivery ?? 'torrent') === delivery)
   }
 
-  /** An enabled song provider by id. */
   provider(id: string): MusicProvider | undefined {
     return this.torrentProviders().find(p => p.id === id)
   }
@@ -342,7 +339,6 @@ export class ProviderRegistry {
   }
 }
 
-/** Runs one provider call, logging how long it took and how it failed. */
 async function timed<T>(what: string, call: () => Promise<T>): Promise<T> {
   const started = performance.now()
   const took = () => `${Math.round(performance.now() - started)} ms`
@@ -363,7 +359,6 @@ function userMessage(err: unknown, name: string): string {
   return `Couldn't reach ${name}.`
 }
 
-/** Page numbers from the renderer: whole numbers from 1 to MAX_PAGE. */
 function validPage(page: unknown): number {
   if (typeof page !== 'number' || !Number.isInteger(page) || page < 1 || page > MAX_PAGE)
     throw new SourceError('That page isn’t available.')

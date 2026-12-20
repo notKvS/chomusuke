@@ -2,7 +2,6 @@ import type { RatedSong } from '../../shared/types.ts'
 import { isInfoHash } from '../song-ref.ts'
 import type { CoreApi, CoreApiDeps } from './deps.ts'
 
-/** Liked and disliked songs. */
 export function createRatingsApi(
   deps: Pick<CoreApiDeps, 'torrents' | 'httpSource' | 'ratings'>
 ): Pick<CoreApi, 'getRatings' | 'rateTrack'> {

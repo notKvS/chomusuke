@@ -29,7 +29,6 @@ struct Server {
     host: String,
 }
 
-/// The two URL prefixes the player is given.
 pub struct Bases {
     /// `http://127.0.0.1:<port>/media/<token>`: append `/<info hash>/<file index>`.
     pub media: String,
@@ -37,7 +36,6 @@ pub struct Bases {
     pub http: String,
 }
 
-/// Starts serving the media files of `session`'s torrents and the http albums in `albums`.
 pub async fn start(session: Arc<Session>, albums: Arc<HttpAlbums>) -> anyhow::Result<Bases> {
     let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await?;
     let host = listener.local_addr()?.to_string();
@@ -104,7 +102,6 @@ async fn serve_http(
     })
 }
 
-/// One piece of an HLS track's playlist.
 async fn serve_http_part(
     State(server): State<Arc<Server>>,
     Path((token, id, index, part)): Path<(String, String, usize, usize)>,
@@ -210,7 +207,6 @@ mod tests {
 
     const ID: &str = "0123456789abcdef0123456789abcdef01234567";
 
-    /// A stream server over an idle, offline session, with one http album whose only track is `upstream`.
     async fn started(upstream: &str) -> (Bases, tempfile::TempDir) {
         let dir = tempfile::tempdir().unwrap();
         let session = Session::new_with_opts(

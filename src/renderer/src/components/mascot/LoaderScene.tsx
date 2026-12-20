@@ -25,13 +25,11 @@ const EMBERS = Array.from({ length: 18 }, (_, i) => ({
 }))
 
 interface Props {
-  /** Big title, e.g. Loading */
   title?: string
   subtitle?: string
   compact?: boolean
 }
 
-/** Loading screen: the fiery Chomusuke artwork with drifting embers, a glow pulse and rotating quips. */
 export function LoaderScene({ title = 'Loading', subtitle, compact = false }: Props) {
   const [quip, setQuip] = useState(() => Math.floor(Math.random() * QUIPS.length))
 

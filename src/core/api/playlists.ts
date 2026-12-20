@@ -6,7 +6,6 @@ import type { CoreApi, CoreApiDeps } from './deps.ts'
 
 const log = logger('playlists')
 
-/** User playlists. */
 export function createPlaylistsApi(
   deps: Pick<CoreApiDeps, 'torrents' | 'httpSource' | 'playlists'>
 ): Pick<

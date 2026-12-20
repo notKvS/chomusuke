@@ -27,7 +27,6 @@ afterEach(() => {
 
 type Reply = { status?: number; json?: unknown; text?: string }
 const requested: string[] = []
-/** Answers by the first route whose pattern is in the URL. */
 function stubFetch(routes: Array<[RegExp, Reply]>) {
   requested.length = 0
   globalThis.fetch = (async (url: string) => {
@@ -37,8 +36,6 @@ function stubFetch(routes: Array<[RegExp, Reply]>) {
     return { ok: status < 400, status, json: async () => reply.json, text: async () => reply.text ?? '' }
   }) as unknown as typeof fetch
 }
-
-// --- JioSaavn ---------------------------------------------------------------------------------------------------
 
 const encrypt = (url: string): string => {
   // Single DES is triple DES with the key three times over.
@@ -101,8 +98,6 @@ test('JioSaavn: details can also come keyed by id, and a song without audio is a
   stubFetch([[/song\.getDetails/, { json: { songs: [{ id: 'a', title: 'Silent' }] } }]])
   await assert.rejects(jiosaavn.open({ id: 'a', options: {} }), /no audio/)
 })
-
-// --- SoundCloud -------------------------------------------------------------------------------------------------
 
 const CLIENT_ID = 'AbCdEfGhIjKlMnOpQrStUvWxYz012345'
 const progressive = {
@@ -187,7 +182,7 @@ test('SoundCloud: search offers full tracks that come as one file, and open reso
   assert.equal(opened.tracks[0].format, 'MP3')
 })
 
-// What SoundCloud answered on 2026-12-19: full tracks (policy ALLOW) come only as HLS; the one file is the preview.
+// Full tracks (policy ALLOW) come only as HLS; the one plain file is the preview.
 const mp4Hls = (preset: string) => ({
   url: `https://api-v2.soundcloud.com/media/soundcloud:tracks:9/${preset}/stream/hls`,
   preset,

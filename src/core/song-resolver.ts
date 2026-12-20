@@ -8,7 +8,6 @@ const log = logger('songs')
 
 type Delivery = 'torrent' | 'http'
 
-/** How long one provider may take to answer a search. */
 const SEARCH_TIMEOUT_MS = 25_000
 /** Best-ranked results tried per provider: one may fail to open or not hold the song after all. */
 const ATTEMPTS_PER_PROVIDER = 3
@@ -29,17 +28,13 @@ export interface SongSources {
   provider(id: string): MusicProvider | undefined
 }
 
-/** How a song's source is opened. */
 export interface SongLoaders {
-  /** A torrent from its magnet link */
   magnet(magnet: string, hints: { title?: string; artist?: string }): Promise<Album>
-  /** What a provider found: its torrent, or its http tracks */
   playable(playable: Playable): Promise<Album>
 }
 
 export interface ResolvedSong {
   album: Album
-  /** The track in `album` that is the song */
   startKey: string
   /** Set when the song comes from somewhere else than the source it was saved from */
   notice?: string
@@ -88,7 +83,6 @@ export class SongResolver {
     throw new SourceError(notFound(song, searched))
   }
 
-  /** The source the song was saved from. */
   private async fromOrigin(song: SongRef, signal?: AbortSignal): Promise<Origin> {
     try {
       if (song.http) {

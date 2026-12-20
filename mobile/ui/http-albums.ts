@@ -61,7 +61,6 @@ export class PhoneHttpSource {
     return album
   }
 
-  /** What's needed to rate a track and find it again later (the counterpart of PhoneTorrents.songInfo). */
   songInfo(infoHash: string, key: string): Omit<SongRef, 'id' | 'fingerprint'> | undefined {
     const loaded = this.albums.get(infoHash)
     return loaded && httpSongInfo(loaded.album, loaded.origin, key)

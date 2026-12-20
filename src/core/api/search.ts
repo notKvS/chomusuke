@@ -8,13 +8,11 @@ import { playableToAlbum, toResult } from './sources.ts'
 const log = logger('search')
 
 export const MAX_QUERY_LENGTH = 200
-/** How long a Home row waits for the providers. */
 const SHELF_SEARCH_TIMEOUT_MS = 30_000
 const BAD_QUERY = 'Type a song, album or artist to search for.'
 const validQuery = (raw: unknown): raw is string =>
   typeof raw === 'string' && Boolean(raw.trim()) && raw.length <= MAX_QUERY_LENGTH
 
-/** Searching every enabled source, opening a result, and browsing sources by category on Explore. */
 export function createSearchApi(
   deps: Pick<CoreApiDeps, 'registry' | 'torrents' | 'httpSource' | 'touchAlbum' | 'deviceCountry'>
 ): Pick<CoreApi, 'search' | 'searchShelf' | 'searchMore' | 'openResult' | 'exploreSources' | 'browse'> {

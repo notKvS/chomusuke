@@ -8,7 +8,6 @@ import { Icon } from './Icon'
 import { Sticker } from './mascot/Sticker'
 import './LikedView.css'
 
-/** Liked and disliked songs. */
 export function LikedView({
   ratings,
   playlists,
@@ -16,7 +15,6 @@ export function LikedView({
 }: {
   ratings: Ratings
   playlists: Playlists
-  /** Plays `songs` in order, starting at `index`. */
   onPlay: (songs: RatedSong[], index: number) => void
 }) {
   const [tab, setTab] = useState<1 | -1>(1)

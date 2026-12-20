@@ -2,8 +2,6 @@
    sidebar collapse view transition. */
 
 @layer layout {
-  /* ---------- Layout ---------- */
-
   .app {
     display: grid;
     /* The third column is the lyrics panel: no width until it is opened. */
@@ -67,8 +65,6 @@
     padding: 1.5rem 3rem 4rem;
   }
 
-  /* ---------- Toast ---------- */
-
   /* A frosted-glass pill: see-through, blurred, whatever the surface setting is. No picture in it. */
   .toast {
     position: fixed;
@@ -99,15 +95,11 @@
     }
   }
 
-  /* ---------- Narrow windows ---------- */
-
   @media (max-width: 68.75rem) {
     .page {
       padding: 1rem 1.5rem 3rem;
     }
   }
-
-  /* ---------- Toast & error states ---------- */
 
   @keyframes pop-in {
     from {

@@ -21,7 +21,6 @@ function decodeKey(pair: string): string {
   }
 }
 
-/** Validates user-pasted input against an allow-list of supported torrent sources. */
 export function parseSource(input: unknown): ParsedSource {
   if (typeof input !== 'string') throw new SourceError('Paste a magnet link or a .torrent URL.')
   const value = input.trim()

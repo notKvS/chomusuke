@@ -25,7 +25,6 @@ export class Updater {
   /** Set once loaded; a version can only be ready to install after that. */
   private loaded: AppUpdater | null = null
 
-  /** `autoUpdate`: download new versions without asking (the `autoUpdate` setting). */
   constructor(onChange: (state: UpdateState) => void, autoUpdate: boolean) {
     this.onChange = onChange
     this.mode = updateMode({
@@ -40,7 +39,6 @@ export class Updater {
     log.info(`update mode: ${this.mode}`)
   }
 
-  /** electron-updater's updater, loaded and wired up on first use. */
   private updater(): Promise<AppUpdater> {
     this.loading ??= import('electron-updater').then(module => this.wire(module.default.autoUpdater))
     return this.loading
@@ -69,7 +67,6 @@ export class Updater {
     return autoUpdater
   }
 
-  /** First check now, then every few hours. */
   start(): void {
     if (this.mode === 'off') return
     void this.check()

@@ -65,7 +65,6 @@ function bufferedAhead(audio: AudioOutput): number {
   return currentTime
 }
 
-/** A single <audio> element driven like a queue over one album's tracks. */
 /**
  * `shouldSkip` (e.g. disliked songs) is honoured when the queue moves on by itself or with Next; a track the user
  * picks explicitly always plays.

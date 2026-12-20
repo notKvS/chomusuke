@@ -6,17 +6,14 @@ import { ARTIST_SHELVES, planHome } from '../home.ts'
 import { pickSongs, type SimilarSong } from '../similar.ts'
 import type { CoreApi, CoreApiDeps } from './deps.ts'
 
-/** How long Home waits for artist genres before it shows what it has. */
 const GENRES_TIMEOUT_MS = 5000
 /** Artists looked up on MusicBrainz: for the genre shelf, and the similar-artist shelves. */
 const GENRE_ARTISTS = 2
-/** How long a similar-artist shelf waits for ListenBrainz and covers. */
 const SIMILAR_TIMEOUT_MS = 20_000
 const SIMILAR_SHELF_SIZE = 12
 /** Songs the radio is offered at a time: it plays the first one a plugin can find. */
 const RADIO_CANDIDATES = 4
 
-/** What you played lately, and the Home shelves made from it. */
 export function createHomeApi(
   deps: Pick<CoreApiDeps, 'history' | 'ratings' | 'registry' | 'artistInfo' | 'similarSongs'>
 ): Pick<
@@ -35,7 +32,6 @@ export function createHomeApi(
     return known
   }
 
-  /** Suggested songs as albums the renderer can open. */
   const suggest = (songs: SimilarSong[], signal: AbortSignal): Promise<SearchAlbum[]> =>
     registry.suggest(
       songs.map(song => ({

@@ -7,7 +7,6 @@ import { createRatingsApi } from './ratings.ts'
 import { createSearchApi } from './search.ts'
 import { createSourcesApi } from './sources.ts'
 
-/** The player's API (the part every platform shares), built from what the platform supplies. */
 export function createCoreApi(deps: CoreApiDeps): CoreApi {
   return {
     ...createProvidersApi(deps),

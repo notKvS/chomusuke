@@ -37,7 +37,6 @@ const response = (overrides: Partial<PluginResponse> = {}): PluginResponse => ({
 
 const request = (url = 'https://api.example.org/'): PluginRequest => ({ url, method: 'GET', headers: [] })
 
-/** A PluginFetch that records each request with its signal; `answer` decides what comes back. */
 function fakeProxy(answer: PluginFetch = async () => response()) {
   const seen: { request: unknown; signal: AbortSignal }[] = []
   const fetch: PluginFetch = (req, signal) => {
@@ -50,7 +49,6 @@ function fakeProxy(answer: PluginFetch = async () => response()) {
 function setup(proxy = fakeProxy()) {
   const frame = fakeFrame()
   const host = new PhonePluginHost(MANIFEST, CODE, SHA, { frame: async () => frame.frame, fetch: proxy.fetch })
-  /** Plays the worker's "loaded" message, once the call that started it has asked the frame to. */
   const load = async () => {
     await settle()
     host.receive({ id: 0, ok: true })
@@ -348,7 +346,6 @@ function phone(extra: { fetch?: typeof fetch } = {}) {
   }
 }
 
-/** Calls a runtime and plays its worker through loading; the call is left pending. */
 async function started(p: ReturnType<typeof phone>, manifest: PluginManifest, code: string, sha: string) {
   const call = p.plugins.runtime(manifest, code, sha).call('search', {})
   await settle()

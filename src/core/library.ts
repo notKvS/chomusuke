@@ -90,7 +90,6 @@ export function isAudioFileName(name: string): boolean {
   return name.slice(name.lastIndexOf('.') + 1).toLowerCase() in AUDIO_RANK
 }
 
-/** Display title derived from a file name, e.g. "02_letting_you_vbr.mp3" -> "letting you". */
 export function titleFromFileName(name: string): string {
   const base = name.slice(name.search(/[^\\/]*$/))
   const dot = base.lastIndexOf('.')
@@ -118,7 +117,6 @@ function parseTitle(stem: string): { title: string; trackNo?: number } {
   return { title: pretty.slice(match[0].length), trackNo: Number(match[1]) }
 }
 
-/** Turns a torrent's raw file list into an ordered, de-duplicated track list plus a cover image. */
 export function buildLibrary(torrentName: string, files: TorrentFileInfo[]): Library {
   const parsed = files.map(parseFile).filter((file): file is ParsedFile => file !== null)
 

@@ -6,7 +6,6 @@ import { type Status, StatusLine } from '../controls/StatusLine'
 import { Icon } from '../Icon'
 import './BackupSettings.css'
 
-/** Export and import of ratings, saved albums and appearance. */
 export function BackupSettings({ ratings, looks }: { ratings: Ratings; looks: AppearanceControls }) {
   const [status, setStatus] = useState<Status | null>(null)
 

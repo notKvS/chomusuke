@@ -1,7 +1,6 @@
 import type { IpcDeps } from './deps.ts'
 import { handle } from './guard.ts'
 
-/** Liked and disliked songs. */
 export function register(deps: IpcDeps): void {
   const { assertTrustedSender, api } = deps
   handle('ratings:list', event => {

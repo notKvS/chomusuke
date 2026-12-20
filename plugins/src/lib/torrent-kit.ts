@@ -113,7 +113,6 @@ export function decodeEntities(text: string): string {
   })
 }
 
-/** Visible text of an HTML fragment. */
 export function stripTags(html: string): string {
   return decodeEntities(html.replace(/<[^>]*>/g, ' '))
     .replace(/\s+/g, ' ')

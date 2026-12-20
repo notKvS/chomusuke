@@ -23,7 +23,6 @@ const STREAM_CACHE_SIZES = [1, 2, 5, 10, 20]
 
 const POLL_MS = 2000
 
-/** Whether the Discord status is getting through, checked while it's switched on. */
 function DiscordStatusLine({ enabled }: { enabled: boolean }) {
   const [status, setStatus] = useState<DiscordStatus | null>(null)
 
@@ -56,7 +55,6 @@ function DiscordStatusLine({ enabled }: { enabled: boolean }) {
   )
 }
 
-/** What Home knows about what you play, and a way to forget it. */
 function HistorySettings() {
   const [size, setSize] = useState<number | null>(null)
   const [radio, setRadio] = useState(radioEnabled)
@@ -99,7 +97,6 @@ function HistorySettings() {
   )
 }
 
-/** Seeding settings, and the space kept for music you've streamed. */
 export function SharingSettings({ onOpenAlbum }: { onOpenAlbum: (infoHash: string) => void }) {
   const { library, error, apply, remove } = useLibrary()
 

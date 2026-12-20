@@ -102,7 +102,6 @@ const FONT_SAMPLES: Record<Appearance['font'], string> = {
   doto: "'Doto Variable', sans-serif"
 }
 
-/** Every look-and-feel setting, applied live. */
 export function AppearanceSettings({ controls }: { controls: AppearanceControls }) {
   const { appearance: a, update, replace, reset, image, setImage } = controls
   /** Of the backgrounds, only these two drift or twinkle (see theme.css). */

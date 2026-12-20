@@ -1,7 +1,6 @@
 import type { IpcDeps } from './deps.ts'
 import { handle } from './guard.ts'
 
-/** User playlists. */
 export function register(deps: IpcDeps): void {
   const { assertTrustedSender, api } = deps
   handle('playlists:list', event => {

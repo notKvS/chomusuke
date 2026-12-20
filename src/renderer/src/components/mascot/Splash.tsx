@@ -5,7 +5,6 @@ import './Splash.css'
 const SHOW_MS = 2200
 const FADE_MS = 600
 
-/** Opening screen shown once per launch while the app warms up. */
 export function Splash() {
   const [phase, setPhase] = useState<'show' | 'fade' | 'gone'>('show')
 

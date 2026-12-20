@@ -21,7 +21,6 @@ const TITLE_PREFIX = 'Plugin check: '
 
 const titleOf = (name: string): string => `${TITLE_PREFIX}${name} is failing`
 
-/** One line per failing step: the part of the body that says what is wrong. */
 function failureLines(results: StepResult[]): string[] {
   return results
     .filter(r => r.kind === 'fail')
@@ -34,7 +33,6 @@ function bodyOf(name: string, lines: string[], runUrl: string): string {
   return `The daily plugin check found ${name} failing (${runUrl}).\n\n${lines.join('\n')}\n`
 }
 
-/** What to do on GitHub so the open issues match this run's results. */
 export function planIssues(
   results: StepResult[],
   open: OpenIssue[],

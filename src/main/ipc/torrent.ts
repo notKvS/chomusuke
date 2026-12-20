@@ -6,7 +6,6 @@ import { isInfoHash } from '../seeding.ts'
 import type { IpcDeps } from './deps.ts'
 import { handle, safeFileName } from './guard.ts'
 
-/** A loaded torrent's details, and sharing it as a .torrent file or a magnet link. */
 export function register(deps: IpcDeps): void {
   const { assertTrustedSender, torrents, library } = deps
   handle('torrent:details', (event, infoHash: unknown): TorrentDetails | null => {

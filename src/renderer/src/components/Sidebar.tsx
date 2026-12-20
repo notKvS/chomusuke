@@ -8,7 +8,6 @@ interface Props {
   active: 'home' | string
   albums: Album[]
   playingAlbum: string | null
-  /** Icons only, to give the page more room. */
   collapsed: boolean
   onToggleCollapsed: () => void
   onHome: () => void

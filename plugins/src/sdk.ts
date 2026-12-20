@@ -113,6 +113,5 @@ export interface StreamPlugin {
   test?(context: { options: Options }): Promise<true>
   search(context: { query: string; page?: number; options: Options }): Promise<Paged<StreamResult>>
   browse?(context: { category: string; page?: number; options: Options }): Promise<Paged<StreamResult>>
-  /** Called when the user opens a result: returns its tracks. */
   open(context: { id: string; options: Options }): Promise<StreamAlbum>
 }

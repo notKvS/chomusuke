@@ -22,13 +22,11 @@ const KEPT_TAGS = new Set([
 ])
 
 export interface HlsPlaylist {
-  /** The playlist text, split on `\n` */
   lines: string[]
   /** Absolute upstream URL of each piece: the EXT-X-MAP first if there is one, then the segments in order */
   pieces: string[]
 }
 
-/** Whether a Content-Type names an HLS playlist. */
 export function isHlsType(contentType: string | null | undefined): boolean {
   return !!contentType && PLAYLIST_TYPES.has(contentType.split(';')[0].trim().toLowerCase())
 }

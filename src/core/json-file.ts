@@ -43,7 +43,6 @@ export async function readJsonFile(file: string): Promise<Record<string, unknown
   return typeof backup === 'object' ? backup : undefined
 }
 
-/** Replaces the file atomically, keeping the version it replaces as `<file>.bak`. */
 export async function writeJsonFile(file: string, body: string): Promise<void> {
   const store = files()
   await store.writeText(`${file}.tmp`, body)

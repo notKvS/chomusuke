@@ -81,7 +81,6 @@ const files = import.meta.glob<string>('../../assets/stickers/*.{png,webp,gif}',
   eager: true,
   import: 'default'
 })
-/** Sticker URLs by file name without extension, e.g. "megumin" or "aqua-search-empty". */
 const STICKERS = new Map(
   Object.entries(files).map(([file, url]) => [
     file

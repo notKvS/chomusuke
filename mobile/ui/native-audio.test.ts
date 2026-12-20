@@ -28,7 +28,6 @@ const idle: NativeState = {
   error: null
 }
 
-// What the native player reports while it plays, and once it has played to the end.
 const playing = { playing: true, playWhenReady: true }
 const atEnd = { playWhenReady: true, ended: true, position: 180, duration: 180 }
 

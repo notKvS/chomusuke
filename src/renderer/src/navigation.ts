@@ -3,7 +3,6 @@
 
 export type SettingsSection = 'appearance' | 'charts' | 'plugins' | 'sharing' | 'backup' | 'updates'
 
-/** Pages are what back/forward move between. */
 export type Page =
   | { kind: 'home' }
   | { kind: 'search'; query: string }
@@ -23,7 +22,6 @@ export type Overlay =
 
 export type View = Page | Overlay
 
-/** Older pages are dropped beyond this many. */
 export const MAX_HISTORY = 50
 
 export interface History {

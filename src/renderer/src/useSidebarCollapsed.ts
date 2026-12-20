@@ -29,7 +29,6 @@ function morphSidebar(update: () => void): void {
   void transition.finished.finally(() => root.classList.remove('is-morphing-sidebar'))
 }
 
-/** Whether the sidebar shows icons only, remembered across launches; `toggle` animates the change. */
 export function useSidebarCollapsed(): [collapsed: boolean, toggle: () => void] {
   const [collapsed, setCollapsed] = useState(savedSidebarCollapsed)
 

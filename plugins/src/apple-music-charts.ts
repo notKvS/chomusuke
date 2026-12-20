@@ -35,7 +35,6 @@ export const FEEDS: Record<string, Feed> = {
   soundtrack: { source: 'itunes', kind: 'album', genre: 16 }
 }
 
-/** Two-letter store country from the options; "us" if unset or invalid. */
 export function country(options: Options): string {
   const value = typeof options.country === 'string' ? options.country.trim().toLowerCase() : ''
   return /^[a-z]{2}$/.test(value) ? value : 'us'
@@ -55,8 +54,6 @@ export function feedUrl(feed: Feed, cc: string, limit = LIMIT): string {
   const genre = feed.genre ? `/genre=${feed.genre}` : ''
   return `https://itunes.apple.com/${cc}/rss/top${feed.kind}s/limit=${limit}${genre}/json`
 }
-
-// --- Apple Music (v2 marketing feed) ---
 
 export interface AppleMusicResult {
   name?: string
@@ -82,8 +79,6 @@ export function parseAppleMusic(body: { feed?: { results?: AppleMusicResult[] } 
     ]
   })
 }
-
-// --- iTunes Store (legacy RSS as JSON: every value is wrapped in { label }) ---
 
 interface Label {
   label?: string

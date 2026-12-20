@@ -7,7 +7,6 @@ import { handle } from './guard.ts'
 
 const MAX_TORRENT_FILE_BYTES = 10 * 1024 * 1024
 
-/** Opening a magnet or torrent link, or a .torrent file picked from disk. */
 export function register(deps: IpcDeps): void {
   const { assertTrustedSender, api, torrents, library } = deps
   handle('source:load', (event, source, hints) => {

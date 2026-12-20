@@ -29,7 +29,7 @@ pub const MEDIA_TYPES: [(&str, &str); 12] = [
 
 const METADATA_TIMEOUT: Duration = Duration::from_secs(90);
 
-/// The MIME type of a media file, or `None` for anything else. Same extension rule as the core's `extensionOf`.
+/// Same extension rule as the core's `extensionOf`.
 pub fn media_type(path: &str) -> Option<&'static str> {
     let extension = path.rsplit('.').next()?.to_ascii_lowercase();
     MEDIA_TYPES
@@ -45,7 +45,7 @@ pub enum AddSource {
     Torrent { torrent: Vec<u8> },
 }
 
-/// Why a torrent couldn't be added. The page turns the kind into the desktop's message (mobile/ui/torrents.ts).
+/// The page turns the kind into the desktop's message (mobile/ui/torrents.ts).
 #[derive(Debug, Serialize)]
 #[serde(tag = "kind", content = "detail", rename_all = "camelCase")]
 pub enum AddError {

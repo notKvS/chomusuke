@@ -77,7 +77,6 @@ export interface SharingSettings {
   streamCacheGB: number
   /** KB/s, 0 = unlimited */
   uploadLimitKBps: number
-  /** Show what's playing as your Discord status. */
   discordStatus: boolean
   /** Let the DevTools shortcuts work in the installed app (always on when running from source). */
   developerTools: boolean
@@ -112,10 +111,8 @@ export type DiscordStatus =
   /** The Discord desktop app can't be reached: it isn't running, or only its web version is. */
   | { kind: 'not-running' }
   | { kind: 'connected' }
-  /** Discord answered with an error. */
   | { kind: 'refused'; message: string }
 
-/** What's playing, for the Discord status. */
 export interface NowPlaying {
   title: string
   artist?: string
@@ -162,7 +159,6 @@ export type LibraryResponse = { ok: true; library: LibraryView } | { ok: false; 
 
 export type SaveTorrentResult = { ok: true; path: string } | { ok: false; error: string } | null
 
-/** A liked (1) or disliked (-1) song. Identified by its torrent and file, so it's the same from every source. */
 /** A song that can be found and played again later: identified by its torrent and file, so it's the same from every source. */
 export interface SongRef {
   /** `${infoHash}:${key}` */
@@ -291,7 +287,6 @@ export interface ExploreSource {
   region?: ChartRegion
 }
 
-/** How a chart takes a country. */
 export interface ChartRegion {
   /** The country the user saved for this chart in Settings ("" = worldwide). */
   current: string
@@ -320,7 +315,6 @@ export interface PluginOptionView {
   secret: boolean
   /** The plugin does nothing until this is filled in. */
   required?: boolean
-  /** Grey hint inside the empty field */
   placeholder?: string
   /** Current value (omitted for secrets) */
   value?: string | boolean
@@ -370,7 +364,6 @@ export type TestResponse = { ok: true; message: string } | { ok: false; error: s
 export type UpdateStatus =
   /** Running from source: never checks. */
   | { state: 'off' }
-  /** Not checked yet. */
   | { state: 'idle' }
   | { state: 'checking' }
   | { state: 'up-to-date' }
@@ -400,7 +393,6 @@ export interface Lyrics {
   synced: boolean
   /** The song has no words */
   instrumental: boolean
-  /** Where they came from */
   source: string
 }
 
@@ -418,7 +410,6 @@ export type LyricsResponse = { ok: true; lyrics: Lyrics | null } | { ok: false; 
 
 export interface ChomusukeApi {
   loadSource(source: string, hints?: SourceHints): Promise<LoadResult>
-  /** The lyrics of a song (synced when they can be), looked up from the track's title and artist. */
   getLyrics(query: LyricsQuery): Promise<LyricsResponse>
   /** Opens the album of a remembered http song again (asks its plugin), for playing a liked song or playlist entry. */
   openSong(song: SongRef): Promise<LoadResult>
@@ -443,7 +434,6 @@ export interface ChomusukeApi {
   /** Opens the plugin's site in a window to pass its bot check; resolves when the window is closed. */
   passPluginBotCheck(id: string): Promise<TestResponse>
   exploreSources(): Promise<ExploreOverview>
-  /** One page (default 1) of a source's category. */
   /** One page of a chart category. `region` is a country code (or "" for worldwide) instead of the saved default. */
   browse(sourceId: string, categoryId: string, page?: number, region?: string): Promise<BrowseResponse>
   onStats(listener: (stats: TorrentStats[]) => void): () => void
@@ -467,7 +457,6 @@ export interface ChomusukeApi {
   getDiscordStatus(): Promise<DiscordStatus>
   /** Remembers that a song was played (once it has been listened to for a while). */
   recordPlay(song: PlayedSong): Promise<void>
-  /** How many plays are remembered. */
   getHistorySize(): Promise<number>
   clearHistory(): Promise<void>
   /** The rows Home shows for what you listen to; with nothing played yet, a popular chart. */
@@ -494,7 +483,6 @@ export interface ChomusukeApi {
   removeFromPlaylist(id: string, songId: string): Promise<Playlist[]>
   moveInPlaylist(id: string, from: number, to: number): Promise<Playlist[]>
   getUpdateState(): Promise<UpdateState>
-  /** Checks GitHub for a newer release now. */
   checkForUpdates(): Promise<UpdateState>
   /** Quits (finishing up as usual) and installs the downloaded update, then reopens. */
   installUpdate(): Promise<void>
@@ -506,9 +494,7 @@ export interface ChomusukeApi {
   windowControl(action: 'minimize' | 'toggle-maximize' | 'close'): Promise<void>
   isWindowMaximized(): Promise<boolean>
   onWindowMaximized(listener: (maximized: boolean) => void): () => void
-  /** Writes a line to the app's log file. */
   log(level: 'error' | 'warn' | 'info' | 'debug', message: string): void
-  /** Opens the folder with the log files. */
   openLogs(): Promise<void>
   /** Shows a save dialog and writes the log (with a short header about the app and sources) to a text file; null when cancelled. */
   exportLogs(): Promise<SaveTorrentResult>

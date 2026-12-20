@@ -55,7 +55,6 @@ async function keptAlbumsForBackup(
   return albums
 }
 
-/** Exporting ratings, saved albums, playlists and appearance to a file, and importing one. */
 export function register(deps: IpcDeps): void {
   const { assertTrustedSender, torrents, library, ratings, playlists } = deps
   handle('backup:export', async (event, appearance: unknown): Promise<BackupExportResult> => {

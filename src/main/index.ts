@@ -71,14 +71,11 @@ const cacheDir = path.join(app.getPath('temp'), 'chomusuke-cache')
 
 // Kept albums (seeded library); survives restarts.
 const library = new SeedLibrary(path.join(app.getPath('userData'), 'library'))
-// Liked and disliked songs.
 const ratings = new RatingsStore(path.join(app.getPath('userData'), 'ratings.json'))
 const playlists = new PlaylistStore(path.join(app.getPath('userData'), 'playlists.json'))
-// What was played lately, for Home's suggestions.
 const history = new PlayHistory(path.join(app.getPath('userData'), 'history.json'))
 const artistInfo = createArtistLookup()
 const similarSongs = createSimilarSongs()
-// What's playing, as the Discord status.
 // Covers for chart entries and for the Discord status.
 const covers = new CoverFinder()
 const presence = new DiscordPresence(wanted => covers.find(wanted))

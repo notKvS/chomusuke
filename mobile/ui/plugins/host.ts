@@ -10,7 +10,6 @@ import { runnerSource } from '../../../src/core/plugin-host/runner.ts'
 import { createPluginFetch, type PluginFetch } from './proxy.ts'
 import { installFetchShim } from './shim.ts'
 
-/** The plugin frame, seen from the page that owns it (frame.ts has the real one). */
 export interface PluginFrameLike {
   start(key: string, source: string): void
   post(key: string, message: unknown): void
@@ -59,7 +58,6 @@ export class PhonePluginHost implements PluginRuntime {
   /** Never reset, so a late reply from a stopped worker can't be taken for an answer to a newer call. */
   private nextId = 1
   private readonly pending = new Map<number, Pending>()
-  /** Requests the worker asked the proxy for and hasn't got an answer to yet, by the worker's own number. */
   private readonly fetches = new Map<number, AbortController>()
 
   constructor(
@@ -114,7 +112,7 @@ export class PhonePluginHost implements PluginRuntime {
     })
   }
 
-  /** Handles a message from this plugin's worker. Its shape is checked: the sender is untrusted code. */
+  /** The shape is checked: the sender is untrusted code. */
   receive(message: unknown): void {
     if (typeof message !== 'object' || message === null) return
     const data = message as Record<string, unknown>
@@ -157,13 +155,11 @@ export class PhonePluginHost implements PluginRuntime {
     else entry.reject(failure(error))
   }
 
-  /** Retires this host for good (its plugin was switched off or its code replaced): later calls fail at once. */
   dispose(): void {
     this.disposed = true
     this.stop()
   }
 
-  /** Stops the worker and fails everything waiting on it; `reason` is logged when it's a problem. The next call starts a new worker. */
   private stop(reason?: string): void {
     if (reason) console.warn(`[plugins] ${this.manifest.id}: stopping the plugin: ${reason}`)
     if (this.startTimer) clearTimeout(this.startTimer)
@@ -256,7 +252,6 @@ export class PhonePluginHost implements PluginRuntime {
   }
 }
 
-/** The phone's plugin runtimes: one host per plugin id, replaced when its code changes, all sharing one frame. */
 export class PhonePlugins {
   private readonly deps: {
     openFrame: (onMessage: (key: string, message: unknown) => void) => Promise<PluginFrameLike>
@@ -289,7 +284,7 @@ export class PhonePlugins {
     return host
   }
 
-  /** Stops the plugins that are no longer on; `activeIds` holds provider ids (`plugin-<id>`). */
+  /** `activeIds` holds provider ids (`plugin-<id>`). */
   retain(activeIds: Set<string>): void {
     for (const [id, entry] of this.hosts) {
       if (activeIds.has(`plugin-${id}`)) continue

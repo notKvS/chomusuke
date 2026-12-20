@@ -75,7 +75,6 @@ export const LANGUAGES: readonly Language[] = [
   { id: 'vietnamese', name: 'Vietnamese', country: 'vn' }
 ]
 
-/** What a chart is asked for: nothing for its own default, "" for worldwide, or a two-letter country code. */
 const COUNTRY_CODE = /^[a-z]{2}$/
 
 /** A region from the renderer: a country code, or "" when the chart has a worldwide list (`worldwide`). */

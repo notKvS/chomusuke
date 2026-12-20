@@ -7,7 +7,6 @@ import './TorrentPanel.css'
 const REFRESH_MS = 2000
 const SHOWN_FILES = 60
 
-/** Live torrent details for a loaded album, refreshed every couple of seconds. */
 export function useTorrentDetails(infoHash: string | null): [TorrentDetails | null, () => void] {
   const [details, setDetails] = useState<TorrentDetails | null>(null)
   const [tick, setTick] = useState(0)
@@ -30,7 +29,6 @@ export function useTorrentDetails(infoHash: string | null): [TorrentDetails | nu
   return [details, () => setTick(t => t + 1)]
 }
 
-/** "Save offline" / "Saved offline" button for the album header: downloads the whole album into the library. */
 export function KeepButton({
   album,
   details,
@@ -79,7 +77,6 @@ export function KeepButton({
   )
 }
 
-/** The torrent behind an album: metadata, magnet link, .torrent download, trackers, files and live transfer. */
 export function TorrentPanel({ details }: { details: TorrentDetails | null }) {
   const [note, setNote] = useState<string | null>(null)
   const [showAllTrackers, setShowAllTrackers] = useState(false)

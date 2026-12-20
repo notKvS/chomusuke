@@ -15,7 +15,6 @@ export interface PluginsApiDeps {
   pluginRuntime(manifest: PluginManifest, code: string, codeSha256: string): PluginRuntime
 }
 
-/** Managing plugins: installing them from a repository, saving their options, and running their self-test. */
 export function createPluginsApi(deps: PluginsApiDeps): {
   importPlugins(repositoryUrl: unknown, kind: unknown): Promise<ProvidersResponse>
   setPluginOptions(id: unknown, values: unknown): Promise<ProvidersResponse>

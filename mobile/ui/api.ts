@@ -27,7 +27,6 @@ const log = logger('app')
 const STATS_INTERVAL_MS = 2000
 const NOT_YET = { ok: false as const, error: 'Not available on the phone yet.' }
 
-// Nothing is kept or seeded on the phone yet.
 const EMPTY_LIBRARY: LibraryView = {
   sharing: {
     enabled: false,
@@ -45,7 +44,7 @@ const EMPTY_LIBRARY: LibraryView = {
   session: { uploaded: 0, uploadSpeed: 0 }
 }
 
-/** Fixture builds (`--features fixture`) answer with the magnet of their offline album; normal builds error. */
+/** Only fixture builds (`--features fixture`) have this command; normal builds error. */
 async function fixtureMagnet(): Promise<string | undefined> {
   try {
     return await invoke<string>('fixture_magnet')
@@ -54,7 +53,6 @@ async function fixtureMagnet(): Promise<string | undefined> {
   }
 }
 
-/** The player's API on the phone: core over the Rust engine, with what the phone can't do yet stubbed out. */
 export async function createPhoneApi({
   dataDir,
   secretBox

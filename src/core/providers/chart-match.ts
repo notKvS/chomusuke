@@ -6,7 +6,6 @@
 import { normalizeText, songFingerprint, stripReleaseInfo } from '../../shared/fingerprint.ts'
 import type { ProviderAlbum } from './types.ts'
 
-/** A chart entry to find on the providers. */
 export interface ChartWanted {
   kind: 'album' | 'song'
   /** Album title, or the song title for songs */
@@ -38,7 +37,6 @@ export function wantedFromRef(ref: string): ChartWanted | undefined {
 
 const MAX_QUERIES = 3
 const MAX_QUERY_LENGTH = 200
-/** Share of the wanted title words a release name must contain. */
 const MIN_TITLE_COVERAGE = 0.75
 
 /** Store suffixes on chart titles ("Song - Single", "Album - EP") that release names don't carry. */
@@ -74,7 +72,6 @@ const words = (text: string): string[] =>
     .split(' ')
     .filter(Boolean)
 
-/** A chart title without store suffixes, edition tags or guest artists. */
 const cleanTitle = (text: string): string => stripReleaseInfo(text.replace(STORE_SUFFIX, '')).trim()
 
 /** The first of several credited artists: "Lady Gaga & Bruno Mars" → "Lady Gaga". Only used to widen searches. */
@@ -198,7 +195,6 @@ export function scoreRelease(wanted: ChartWanted, release: ProviderAlbum): numbe
   return titleMatch * 60 + seeding - penalty
 }
 
-/** Matching releases, best first. */
 export function rankReleases<T extends { album: ProviderAlbum }>(wanted: ChartWanted, candidates: T[]): T[] {
   return candidates
     .flatMap(candidate => {

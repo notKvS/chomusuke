@@ -3,7 +3,6 @@ import type { Album, LoadResult, SearchAlbum } from '../../shared/types'
 import type { Overlay } from './navigation'
 import type { Navigation } from './useNavigation'
 
-/** What to start once an album has loaded: nothing, its first track, or a specific song. */
 export type Autoplay = boolean | { key: string }
 
 /**
@@ -56,7 +55,6 @@ export function useAlbumLoader({
 }) {
   const { setAlbums, addAlbum, findAlbum } = loaded
   const { navigate, setOverlay, beginLoad } = nav
-  /** Loaded albums by the URL or search-result id they came from, so reopening is instant. */
   const sourceToHash = useRef(new Map<string, string>())
   /** For chart songs: the track the song turned out to be, by search-result id. */
   const startKeys = useRef(new Map<string, string>())
@@ -115,7 +113,6 @@ export function useAlbumLoader({
     [setAlbums, showAlbum]
   )
 
-  /** Opens a magnet or torrent link. */
   const loadSource = useCallback(
     (source: string) => {
       if (showKnown(source, false)) return

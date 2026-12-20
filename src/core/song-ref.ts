@@ -27,7 +27,6 @@ function cleanMagnet(value: unknown, infoHash: string): string | undefined {
   return magnet.toLowerCase().includes(`xt=urn:btih:${infoHash}`) ? magnet : undefined
 }
 
-/** Validates a song from disk, a backup file, the UI, or the engine. */
 export function sanitizeSongRef(raw: unknown): SongRef | undefined {
   if (!isRecord(raw)) return undefined
   const infoHash = typeof raw.infoHash === 'string' ? raw.infoHash.toLowerCase() : ''

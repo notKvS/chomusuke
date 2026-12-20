@@ -33,11 +33,9 @@ interface ScTrack {
   media?: { transcodings?: Transcoding[] }
 }
 
-/** The 32-character id after `client_id` in a page or script. */
 export const findClientId = (text: string): string | undefined =>
   /client_id["':=\s]+["']?([a-zA-Z0-9]{32})\b/.exec(text)?.[1]
 
-/** Addresses of the site's scripts, in page order. */
 export const bundleUrls = (html: string): string[] =>
   [...html.matchAll(/src="(https:\/\/a-v2\.sndcdn\.com\/assets\/[^"]+\.js)"/g)].map(match => match[1])
 

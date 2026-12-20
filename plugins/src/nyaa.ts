@@ -33,9 +33,7 @@ export function parseFeed(xml: string): TorrentResult[] {
       const url = link ? new URL(link, ORIGIN) : undefined
       if (url && url.hostname === 'nyaa.si' && url.pathname.endsWith('.torrent'))
         download = `https://nyaa.si${url.pathname}`
-    } catch {
-      // ignore
-    }
+    } catch {}
     const release = parseRelease(name)
     const category = CATEGORY_TAGS[xmlText(item, 'nyaa:categoryId') ?? '']
     const trusted = xmlText(item, 'nyaa:trusted') === 'Yes'

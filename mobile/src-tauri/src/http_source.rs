@@ -34,7 +34,6 @@ const MAX_REDIRECTS: usize = 5;
 const MAX_HEADER_VALUE: usize = 2000;
 /// Waiting for the server to start answering; the body itself can take as long as the song plays.
 const HEADERS_TIMEOUT: Duration = Duration::from_secs(20);
-/// How long a playlist is trusted before it is fetched again.
 const PLAYLIST_TTL: Duration = Duration::from_secs(10 * 60);
 /// The only request headers a plugin may attach to its tracks.
 const TRACK_HEADERS: [&str; 6] = [
@@ -65,7 +64,6 @@ impl Policy {
     }
 }
 
-/// One audio file (or the cover) of an album, as the page registers it.
 #[derive(Clone, Deserialize)]
 pub struct HttpFile {
     pub url: String,
@@ -75,7 +73,6 @@ pub struct HttpFile {
     pub mime: String,
 }
 
-/// An HLS playlist as fetched and parsed.
 struct CachedPlaylist {
     at: Instant,
     playlist: Playlist,
@@ -257,7 +254,6 @@ impl HttpAlbums {
         }
     }
 
-    /// The track's playlist, rewritten so the player comes back here for each piece.
     async fn serve_playlist(
         &self,
         base: &str,
@@ -322,7 +318,6 @@ impl HttpAlbums {
         self.get(url.clone(), headers, range).await
     }
 
-    /// The track's own URL, with its headers.
     async fn fetch(
         &self,
         file: &HttpFile,
@@ -387,7 +382,6 @@ impl HttpAlbums {
     }
 }
 
-/// The type the upstream gave, bare and lower case.
 fn bare_type(res: &reqwest::Response) -> Option<String> {
     res.headers()
         .get(header::CONTENT_TYPE)

@@ -30,7 +30,6 @@ export function country(options: Options): string {
 const record = (node: unknown): Record<string, unknown> | undefined =>
   typeof node === 'object' && node !== null ? (node as Record<string, unknown>) : undefined
 
-/** Text of a `{ runs: [{ text }] }` node. */
 const runsText = (node: unknown): string => {
   const runs = record(node)?.runs
   return Array.isArray(runs) ? runs.map(run => String(record(run)?.text ?? '')).join('') : ''
@@ -45,7 +44,6 @@ function findAll(node: unknown, key: string, found: unknown[] = [], depth = 0): 
   return found
 }
 
-/** The playlists in the charts page's "Video charts" shelf. */
 export function chartPlaylists(body: unknown): Array<{ title: string; browseId: string }> {
   const shelf = findAll(body, 'musicCarouselShelfRenderer').find(
     s => runsText(record(record(record(s)?.header)?.musicCarouselShelfBasicHeaderRenderer)?.title) === 'Video charts'

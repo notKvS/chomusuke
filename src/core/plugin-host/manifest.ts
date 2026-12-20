@@ -44,7 +44,6 @@ export interface PluginOption {
   default?: string | boolean
   /** Text options only: the plugin does nothing until the user fills this in (Settings asks when it is switched on). */
   required: boolean
-  /** Grey hint inside the empty field */
   placeholder?: string
 }
 
@@ -78,11 +77,9 @@ export interface PluginManifest {
   session: boolean
   /** Charts: which option takes a country, so Explore can offer a country picker. */
   region?: PluginRegion
-  /** Whether a fresh install starts switched on. */
   enabledByDefault: boolean
 }
 
-/** The labels of the required options that have no value yet. */
 export function missingRequired(manifest: PluginManifest, values: Record<string, string | boolean>): string[] {
   return Object.entries(manifest.options)
     .filter(([key, option]) => option.required && !(typeof values[key] === 'string' && values[key].trim() !== ''))

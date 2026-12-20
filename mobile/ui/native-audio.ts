@@ -84,7 +84,6 @@ export class NativeAudio extends EventTarget {
   #error: PlayerError | null = null
   /** Set by a playing state, so a stale end state left over from the previous track can't end the new one. */
   #canEnd = false
-  /** The native player sits at the end of the track. */
   #ended = false
   #ticker: ReturnType<typeof setInterval> | undefined
   #volume = 1

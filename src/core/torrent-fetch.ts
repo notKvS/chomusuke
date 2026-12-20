@@ -4,7 +4,6 @@ import { SourceError } from './source.ts'
 const MAX_TORRENT_BYTES = 10 * 1024 * 1024
 const TIMEOUT_MS = 20_000
 
-/** Downloads a .torrent file (https only, size-capped) and maps failures to user-facing messages. */
 export async function fetchTorrentFile(url: string, signal?: AbortSignal): Promise<Uint8Array> {
   try {
     return await fetchCapped(url, {

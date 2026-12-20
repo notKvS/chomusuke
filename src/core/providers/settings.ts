@@ -123,7 +123,6 @@ export function validateTorznabUrl(raw: unknown): string {
   if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new SettingsError('Use an http:// or https:// URL.')
   if (url.username || url.password) throw new SettingsError('Put the API key in its own field, not in the URL.')
   if (url.search || url.hash) throw new SettingsError('Leave the query string out of the URL — Chomusuke adds it.')
-  // The API key travels in the query string, so plain http is only OK on your own network.
   if (url.protocol === 'http:' && !isPrivateHost(url.hostname)) {
     throw new SettingsError('Use https for indexers outside your own network.')
   }

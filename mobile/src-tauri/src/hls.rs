@@ -30,13 +30,11 @@ const KEPT_TAGS: [&str; 11] = [
 ];
 
 pub struct Playlist {
-    /// The playlist text, split on `\n`.
     pub lines: Vec<String>,
     /// Absolute upstream URL of each piece: the EXT-X-MAP first if there is one, then the segments in order.
     pub pieces: Vec<Url>,
 }
 
-/// Whether a Content-Type names an HLS playlist.
 pub fn is_hls_type(ct: &str) -> bool {
     let bare = ct
         .split(';')

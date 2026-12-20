@@ -60,7 +60,6 @@ export interface ProviderAlbum {
   seeders?: number
   peers?: number
   size?: number
-  /** Short labels such as FLAC, MP3 320 */
   tags?: string[]
   /** Set for chart entries: an album or a song that opens by searching the providers for it. */
   chart?: 'album' | 'song'
@@ -78,7 +77,6 @@ export interface ProviderSong {
 export interface ProviderResults {
   albums: ProviderAlbum[]
   songs: ProviderSong[]
-  /** Another page of albums can be asked for. */
   hasMore?: boolean
 }
 
@@ -108,7 +106,6 @@ export interface HttpTrack {
   duration?: number
   /** audio/* type, for when the upstream's own Content-Type says nothing useful; HLS_MIME when `url` is an HLS playlist */
   mime?: string
-  /** Short label for the track list, e.g. MP3 */
   format?: string
 }
 

@@ -20,7 +20,6 @@ export interface HlsLike {
   recoverMediaError(): void
 }
 
-/** The part of the hls.js module `createHlsJs` needs. */
 export interface HlsJsClass {
   new (config: {
     enableWorker: boolean

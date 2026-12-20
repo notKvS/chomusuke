@@ -32,7 +32,6 @@ function sanitizeQuery(raw: unknown): LyricsQuery | undefined {
   }
 }
 
-/** Lyrics for the song that's playing, from LRCLIB. */
 export function createLyricsApi(deps: Pick<CoreApiDeps, 'userAgent'>): Pick<CoreApi, 'getLyrics'> {
   // LRCLIB asks apps to say who they are.
   const headers = { 'User-Agent': deps.userAgent }

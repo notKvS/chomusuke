@@ -234,7 +234,6 @@ export function presetAppearance(preset: Preset): Appearance {
   return { ...DEFAULT_APPEARANCE, ...preset.values }
 }
 
-/** The preset these settings match exactly, if any. */
 export function matchingPreset(appearance: Appearance): Preset | undefined {
   const keys = Object.keys(DEFAULT_APPEARANCE) as Array<keyof Appearance>
   return PRESETS.find(preset => {

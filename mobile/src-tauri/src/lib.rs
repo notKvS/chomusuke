@@ -49,7 +49,6 @@ fn fixture_magnet(engine: State<'_, Engine>) -> String {
     engine.fixture_magnet().to_owned()
 }
 
-/// Registers PlayerPlugin.kt. The page calls its commands directly; Tauri forwards them to Kotlin.
 #[cfg(target_os = "android")]
 fn native_player() -> tauri::plugin::TauriPlugin<tauri::Wry> {
     tauri::plugin::Builder::new("player")
@@ -60,7 +59,6 @@ fn native_player() -> tauri::plugin::TauriPlugin<tauri::Wry> {
         .build()
 }
 
-/// Registers SecretsPlugin.kt, which hands the page its Keystore-wrapped data key.
 #[cfg(target_os = "android")]
 fn native_secrets() -> tauri::plugin::TauriPlugin<tauri::Wry> {
     tauri::plugin::Builder::new("secrets")

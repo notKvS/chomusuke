@@ -4,7 +4,7 @@
 // Playing: YouTube's player API hands out plain audio links to some device apps without the proof-of-origin token
 // that the website needs. This plugin asks as one of those ("identity"), in the order of IDENTITIES below, checks
 // that the link really answers, and uses the first that does. YouTube can stop answering an identity like that at
-// any time: when it does, change or add an entry in IDENTITIES (the notes next to each say what was seen last).
+// any time: when it does, change or add an entry in IDENTITIES.
 //
 // The hand-made identities are worked out from the open-source clients that do the same (Metrolist and its
 // innertubex library, yt-dlp, SpotiFLAC's Mornye extensions).
@@ -86,7 +86,6 @@ const getSession = (): Promise<Innertube> => {
   return session
 }
 
-/** Runs `use` on the session; if that fails, on a fresh one, once. */
 async function withSession<T>(use: (yt: Innertube) => Promise<T>): Promise<T> {
   try {
     return await use(await getSession())
@@ -130,7 +129,6 @@ interface PlayerClient {
   name: string
   id: string
   version: string
-  /** More of the client's description: OS and device */
   details: Record<string, string>
   userAgent: string
 }
@@ -233,7 +231,6 @@ function visionOs(client: PlayerClient): Identity {
 /** Ways to ask for audio, best first. */
 export const IDENTITIES: Identity[] = [
   ios,
-  // Seen working without a token, with direct links and no `n` parameter.
   visionOs({
     name: 'VISIONOS',
     id: '101',
@@ -259,7 +256,6 @@ export const IDENTITIES: Identity[] = [
   })
 ]
 
-/** The first answer to `range` of the link, without its body. */
 async function peek(url: string, headers: Record<string, string> | undefined, range: string): Promise<Response> {
   const res = await sandboxFetch(url, { headers: { ...headers, Range: range } })
   await res.body?.cancel()

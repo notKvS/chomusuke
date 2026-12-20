@@ -14,7 +14,6 @@ export function libraryStatus(item: LibraryItem, sharing: SharingSettings, backg
     : 'On this computer'
 }
 
-/** A kept or streamed album: opens it, shows its progress and what it has shared, and removes it. */
 export function LibraryAlbumRow({
   item,
   status,

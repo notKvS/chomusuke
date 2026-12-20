@@ -16,7 +16,6 @@ import { useShell } from './useShell'
 import { useSidebarCollapsed } from './useSidebarCollapsed'
 import { useToast } from './useToast'
 
-/** The app shell: wires the hooks to the top bar, sidebar, page and player bar. */
 export function App() {
   const [toast, setToast] = useToast()
   const [lyricsOpen, setLyricsOpen] = useState(false)

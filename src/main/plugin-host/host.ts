@@ -22,7 +22,6 @@ const log = logger('plugins')
 export interface HostPage {
   /** URL of plugin-host.html (dev server or file://) */
   url: string
-  /** Path of the compiled plugin-host preload */
   preload: string
 }
 
@@ -73,7 +72,7 @@ function configureSession(ses: Session, hosts: string[], pageUrl: string, jar: C
     callback({ cancel: !(ownPage || declared) })
   })
 
-  // Why a plugin request failed (blocked by allow-list, DNS, reset, timeout…).
+  // Blocked requests are cancelled silently above; this is where they show up.
   ses.webRequest.onErrorOccurred(details => {
     log.warn(`network: ${details.method} ${details.url} → ${details.error}`)
   })

@@ -25,7 +25,6 @@ export interface HttpSourceOptions {
   allowPrivate?: boolean
 }
 
-/** What one request to the upstream found out about a file. */
 interface Probe {
   at: number
   /** Where the request ended up after redirects */
@@ -94,7 +93,6 @@ export class HttpSource {
     return album
   }
 
-  /** What's needed to rate a track and find it again later (the counterpart of TorrentEngine.songInfo). */
   songInfo(infoHash: string, key: string): Omit<SongRef, 'id' | 'fingerprint'> | undefined {
     const loaded = this.albums.get(infoHash)
     return loaded && httpSongInfo(loaded.album, loaded.origin, key)

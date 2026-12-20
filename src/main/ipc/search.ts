@@ -1,7 +1,6 @@
 import type { IpcDeps } from './deps.ts'
 import { handle } from './guard.ts'
 
-/** Searching every enabled source, opening a result, and browsing sources by category on Explore. */
 export function register(deps: IpcDeps): void {
   const { assertTrustedSender, api } = deps
   handle('search:query', (event, query) => {

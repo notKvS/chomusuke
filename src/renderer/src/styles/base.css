@@ -43,8 +43,6 @@
     background: var(--hover);
   }
 
-  /* ---------- Sidebar ---------- */
-
   .pill-button {
     display: flex;
     align-items: center;
@@ -65,8 +63,6 @@
   .pill-button:hover {
     background: rgb(var(--accent-rgb) / 0.18);
   }
-
-  /* ---------- Shared bits ---------- */
 
   .cover {
     position: relative;
@@ -154,8 +150,6 @@
     pointer-events: none;
   }
 
-  /* ---------- Home ---------- */
-
   .shelf {
     margin-bottom: 3rem;
   }
@@ -180,8 +174,6 @@
     grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
     gap: 1.75rem 1.5rem;
   }
-
-  /* ---------- Album ---------- */
 
   .big-play {
     display: grid;
@@ -237,8 +229,6 @@
     border-radius: 0.25rem;
   }
 
-  /* ---------- Search ---------- */
-
   .search__title {
     margin: 0 0 2rem;
     font-weight: 700;
@@ -263,8 +253,6 @@
     flex: none;
     color: var(--accent);
   }
-
-  /* ---------- Explore ---------- */
 
   .chips {
     display: flex;
@@ -294,8 +282,6 @@
     background: var(--gradient);
     box-shadow: var(--glow);
   }
-
-  /* ---------- Sources ---------- */
 
   .sources__lead,
   .sources__help {
@@ -364,8 +350,6 @@
     color: var(--accent);
   }
 
-  /* ---------- Library & sharing ---------- */
-
   .sharing__row {
     display: flex;
     align-items: center;
@@ -425,8 +409,6 @@
     background: rgb(var(--accent-rgb) / 0.4);
   }
 
-  /* ---------- Buttons, chips, switches ---------- */
-
   .solid-button,
   .big-play {
     color: var(--on-accent);
@@ -444,8 +426,6 @@
     transform: translateY(-0.0625rem) scale(1.04);
   }
 
-  /* ---------- Page headings ---------- */
-
   .page-kana,
   .shelf__eyebrow {
     color: var(--accent);
@@ -458,8 +438,6 @@
     margin: 0.5rem 0 0.125rem;
     font-size: 0.8125rem;
   }
-
-  /* ---------- Appearance page ---------- */
 
   .setting {
     display: flex;
