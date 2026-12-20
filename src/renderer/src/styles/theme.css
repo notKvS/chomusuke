@@ -258,7 +258,7 @@
 
   /* ---------- Motion ---------- */
 
-  html[data-motion='off'] :is(.chomu, .chomu *, .brand__name, .loader-scene *) {
+  html[data-motion='off'] :is(.chomu, .chomu *, .loader-scene *) {
     /* biome-ignore lint/complexity/noImportantStyles: switching motion off must beat every component's animation */
     animation: none !important;
   }
