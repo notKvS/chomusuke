@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { test } from 'node:test'
 import { HLS_MIME, isHlsType, parseHlsPlaylist, pieceMime, rewriteHlsPlaylist } from './hls.ts'
 import { SourceError } from './source.ts'
@@ -40,8 +42,13 @@ test('accepts ENDLIST without a playlist type, and PLAYLIST-TYPE:VOD without END
 })
 
 test('copes with CRLF line endings', () => {
-  const { pieces } = parseHlsPlaylist(SOUNDCLOUD.replaceAll('\n', '\r\n'), URL0)
-  assert.equal(pieces[1], 'https://cdn.example/a/data000.m4s?x=1')
+  const playlist = parseHlsPlaylist(SOUNDCLOUD.replaceAll('\n', '\r\n'), URL0)
+  assert.equal(playlist.pieces[1], 'https://cdn.example/a/data000.m4s?x=1')
+  const lf = rewriteHlsPlaylist(parseHlsPlaylist(SOUNDCLOUD, URL0), n => `/x/${n}`)
+  assert.equal(
+    rewriteHlsPlaylist(playlist, n => `/x/${n}`),
+    lf
+  )
 })
 
 test('resolves relative URIs against the final URL', () => {
@@ -77,7 +84,7 @@ test('measures the size limit in bytes, not characters', () => {
   assert.throws(() => parseHlsPlaylist(text, URL0), SourceError)
 })
 
-test('rewrites piece URIs and keeps everything else', () => {
+test('rewrites piece URIs and keeps the allow-listed tags', () => {
   const playlist = parseHlsPlaylist(SOUNDCLOUD, URL0)
   const out = rewriteHlsPlaylist(playlist, n => `/x/${n}`).split('\n')
   assert.deepEqual(out, [
@@ -93,6 +100,75 @@ test('rewrites piece URIs and keeps everything else', () => {
     '/x/2',
     '#EXT-X-ENDLIST'
   ])
+})
+
+test('drops every tag that is not on the media playlist allow-list, with whatever address it carries', () => {
+  const dropped = [
+    '#EXT-X-PART:DURATION=1,URI="http://192.168.1.1/part"',
+    '#EXT-X-PRELOAD-HINT:TYPE=PART,URI="http://192.168.1.1/hint"',
+    '#EXT-X-I-FRAME-STREAM-INF:BANDWIDTH=1,URI="http://192.168.1.1/iframes"',
+    '#EXT-X-DATERANGE:ID="a",START-DATE="2026-01-01T00:00:00Z",X-ASSET-URI="http://192.168.1.1/asset"',
+    '# a comment http://192.168.1.1/comment'
+  ]
+  for (const line of dropped) {
+    const playlist = parseHlsPlaylist(withLine(line), URL0)
+    assert.equal(playlist.pieces.length, 3, line)
+    const out = rewriteHlsPlaylist(playlist, n => `/x/${n}`)
+    assert.ok(!out.includes('192.168.1.1'), out)
+    assert.deepEqual(
+      out.split('\n'),
+      rewriteHlsPlaylist(parseHlsPlaylist(SOUNDCLOUD, URL0), n => `/x/${n}`).split('\n')
+    )
+  }
+})
+
+test('the EXT-X-MAP piece is its URI attribute, not one whose name ends in URI', () => {
+  const text = SOUNDCLOUD.replace(
+    '#EXT-X-MAP:URI="https://cdn.example/a/init.mp4?x=1"',
+    '#EXT-X-MAP:X-A-URI="https://cdn/init.mp4",URI="http://127.0.0.1:8080/x"'
+  )
+  const playlist = parseHlsPlaylist(text, URL0)
+  assert.equal(playlist.pieces[0], 'http://127.0.0.1:8080/x')
+  const out = rewriteHlsPlaylist(playlist, n => `/x/${n}`)
+  assert.ok(out.split('\n').includes('#EXT-X-MAP:URI="/x/0"'), out)
+  assert.ok(!out.includes('cdn/init.mp4') && !out.includes('127.0.0.1:8080'), out)
+})
+
+test('EXT-X-KEY passes only as METHOD=NONE with no URI, read from its own attributes', () => {
+  for (const line of [
+    '#EXT-X-KEY:KEYFORMAT="METHOD=NONE,",METHOD=AES-128,URI="https://cdn.example/k"',
+    '#EXT-X-KEY:METHOD=NONE,URI="http://192.168.1.1/k"',
+    '#EXT-X-KEY:X-METHOD=NONE',
+    '#EXT-X-KEY'
+  ])
+    assert.throws(() => parseHlsPlaylist(withLine(line), URL0), SourceError, line)
+  const out = rewriteHlsPlaylist(parseHlsPlaylist(withLine('#EXT-X-KEY:METHOD=NONE'), URL0), n => `/x/${n}`)
+  assert.ok(out.split('\n').includes('#EXT-X-KEY:METHOD=NONE'), out)
+})
+
+test('a real SoundCloud playlist keeps every piece and its map', () => {
+  const text = readFileSync(path.join(import.meta.dirname, 'fixtures', 'soundcloud.m3u8'), 'utf8')
+  const url = 'https://playback.media-streaming.soundcloud.cloud/x/aac_96k/y/playlist.m3u8'
+  const playlist = parseHlsPlaylist(text, url)
+  const segments = text.split('\n').filter(line => line.startsWith('https://'))
+  assert.equal(segments.length, 25)
+  assert.deepEqual(playlist.pieces.slice(1), segments)
+  assert.match(playlist.pieces[0], /\/init\.mp4\?/)
+  const out = rewriteHlsPlaylist(playlist, n => `/x/${n}`).split('\n')
+  assert.deepEqual(
+    out.filter(line => !line.startsWith('#EXTINF:')),
+    [
+      '#EXTM3U',
+      '#EXT-X-VERSION:7',
+      '#EXT-X-TARGETDURATION:10',
+      '#EXT-X-MEDIA-SEQUENCE:0',
+      '#EXT-X-PLAYLIST-TYPE:VOD',
+      '#EXT-X-MAP:URI="/x/0"',
+      ...segments.map((_, i) => `/x/${i + 1}`),
+      '#EXT-X-ENDLIST'
+    ]
+  )
+  assert.equal(out.filter(line => line.startsWith('#EXTINF:')).length, 25)
 })
 
 test('pieceMime fixes the type from the extension', () => {

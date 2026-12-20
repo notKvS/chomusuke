@@ -1,6 +1,7 @@
 // Reads and rewrites HLS playlists for the stream server (http_source.rs), by the same rules as the desktop's
 // src/core/hls.ts: a VOD media playlist that can be served piece by piece, nothing else.
 use reqwest::Url;
+use std::collections::HashMap;
 
 /// The type a stream plugin gives a track whose `url` is an HLS playlist.
 pub const HLS_MIME: &str = "application/vnd.apple.mpegurl";
@@ -12,6 +13,20 @@ const PLAYLIST_TYPES: [&str; 4] = [
     "application/x-mpegurl",
     "audio/mpegurl",
     "audio/x-mpegurl",
+];
+/// The media playlist tags the player gets as they are (none carries an address); EXT-X-MAP and EXT-X-KEY are rebuilt.
+const KEPT_TAGS: [&str; 11] = [
+    "#EXTM3U",
+    "#EXT-X-VERSION",
+    "#EXT-X-TARGETDURATION",
+    "#EXT-X-MEDIA-SEQUENCE",
+    "#EXT-X-DISCONTINUITY",
+    "#EXT-X-DISCONTINUITY-SEQUENCE",
+    "#EXT-X-PLAYLIST-TYPE",
+    "#EXT-X-INDEPENDENT-SEGMENTS",
+    "#EXT-X-PROGRAM-DATE-TIME",
+    "#EXTINF",
+    "#EXT-X-ENDLIST",
 ];
 
 pub struct Playlist {
@@ -37,11 +52,37 @@ fn trim(line: &str) -> &str {
     line.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
 }
 
-/// The value of the first `URI="..."` in an attribute list, as its start and end positions in the line.
-fn uri_span(line: &str) -> Option<(usize, usize)> {
-    let start = line.find("URI=\"")? + 5;
-    let len = line[start..].find('"')?;
-    Some((start, start + len))
+/// A tag line's name (`#EXTINF`) and what follows its first `:`.
+fn tag_of(line: &str) -> (&str, &str) {
+    line.split_once(':').unwrap_or((line, ""))
+}
+
+/// An attribute list by name, split on the commas outside quoted strings; a repeated name keeps its last value.
+fn attributes(list: &str) -> HashMap<&str, &str> {
+    let mut items = Vec::new();
+    let mut quoted = false;
+    let mut start = 0;
+    for (i, c) in list.char_indices() {
+        if c == '"' {
+            quoted = !quoted;
+        } else if c == ',' && !quoted {
+            items.push(&list[start..i]);
+            start = i + 1;
+        }
+    }
+    items.push(&list[start..]);
+    items
+        .into_iter()
+        .filter_map(|item| item.split_once('='))
+        .map(|(name, value)| (trim(name), trim(value)))
+        .collect()
+}
+
+/// The text of a quoted-string attribute value; `None` when there is none.
+fn unquote(value: Option<&str>) -> Option<&str> {
+    value
+        .filter(|v| v.len() >= 2 && v.starts_with('"') && v.ends_with('"'))
+        .map(|v| &v[1..v.len() - 1])
 }
 
 fn resolve(reference: &str, base: &Url) -> Result<Url, String> {
@@ -67,29 +108,26 @@ pub fn parse(text: &str, base: &Url) -> Result<Playlist, String> {
         if line.is_empty() {
             continue;
         }
+        let (tag, list) = tag_of(line);
         if !line.starts_with('#') {
             pieces.push(resolve(line, base)?);
         } else if line == "#EXT-X-PLAYLIST-TYPE:VOD" || line == "#EXT-X-ENDLIST" {
             vod = true;
         } else if line.starts_with("#EXT-X-STREAM-INF") {
             return Err("That stream offers several qualities, which we cannot play yet.".into());
-        } else if line.starts_with("#EXT-X-KEY:") {
-            let method = line
-                .find("METHOD=")
-                .map(|at| line[at + 7..].split(',').next().unwrap_or(""));
-            if method != Some("NONE") {
+        } else if tag == "#EXT-X-KEY" {
+            let key = attributes(list);
+            if key.get("METHOD") != Some(&"NONE") || key.contains_key("URI") {
                 return Err("That stream is encrypted.".into());
             }
         } else if line.starts_with("#EXT-X-BYTERANGE") {
             return Err("That stream uses byte ranges, which we cannot play.".into());
-        } else if line.starts_with("#EXT-X-MAP:") {
-            let Some((from, to)) = uri_span(line) else {
-                return Err("That stream uses byte ranges, which we cannot play.".into());
-            };
-            if line.contains("BYTERANGE") {
-                return Err("That stream uses byte ranges, which we cannot play.".into());
+        } else if tag == "#EXT-X-MAP" {
+            let map = attributes(list);
+            match unquote(map.get("URI").copied()) {
+                Some(uri) if !map.contains_key("BYTERANGE") => pieces.push(resolve(uri, base)?),
+                _ => return Err("That stream uses byte ranges, which we cannot play.".into()),
             }
-            pieces.push(resolve(&line[from..to], base)?);
         }
         if pieces.len() > MAX_PIECES {
             return Err("That stream is too long.".into());
@@ -101,28 +139,27 @@ pub fn parse(text: &str, base: &Url) -> Result<Playlist, String> {
     Ok(Playlist { lines, pieces })
 }
 
-/// The playlist with each piece's address replaced by `piece_url(n)`; every other line stays as it was.
+/// The playlist as the player gets it: each piece's address replaced by `piece_url(n)`, the allow-listed tags kept,
+/// EXT-X-MAP and EXT-X-KEY rebuilt with nothing of the upstream's, and every other tag dropped, so the only addresses
+/// left are ours.
 pub fn rewrite(p: &Playlist, piece_url: impl Fn(usize) -> String) -> String {
     let mut n = 0;
     let mut out = Vec::with_capacity(p.lines.len());
     for raw in &p.lines {
         let line = trim(raw);
+        let (tag, _) = tag_of(line);
         if line.is_empty() {
-            out.push(raw.clone());
+            out.push(String::new());
         } else if !line.starts_with('#') {
-            let cr = if raw.ends_with('\r') { "\r" } else { "" };
-            out.push(format!("{}{cr}", piece_url(n)));
+            out.push(piece_url(n));
             n += 1;
-        } else if line.starts_with("#EXT-X-MAP:") {
-            match uri_span(raw) {
-                Some((from, to)) => {
-                    out.push(format!("{}{}{}", &raw[..from], piece_url(n), &raw[to..]));
-                    n += 1;
-                }
-                None => out.push(raw.clone()),
-            }
-        } else {
-            out.push(raw.clone());
+        } else if tag == "#EXT-X-MAP" {
+            out.push(format!("#EXT-X-MAP:URI=\"{}\"", piece_url(n)));
+            n += 1;
+        } else if tag == "#EXT-X-KEY" {
+            out.push("#EXT-X-KEY:METHOD=NONE".into());
+        } else if KEPT_TAGS.contains(&tag) {
+            out.push(line.to_owned());
         }
     }
     out.join("\n")
@@ -192,9 +229,8 @@ https://cdn.example/a/data000.m4s?x=1\n#EXTINF:10.0,\nhttps://cdn.example/a/data
             p.pieces[1].as_str(),
             "https://cdn.example/a/data000.m4s?x=1"
         );
-        let out = rewrite(&p, |n| format!("/x/{n}"));
-        assert!(out.contains("\n/x/1\r\n"), "{out:?}");
-        assert!(out.contains("#EXT-X-MAP:URI=\"/x/0\"\r\n"), "{out:?}");
+        let lf = rewrite(&parsed(SOUNDCLOUD).unwrap(), |n| format!("/x/{n}"));
+        assert_eq!(rewrite(&p, |n| format!("/x/{n}")), lf);
     }
 
     #[test]
@@ -289,13 +325,108 @@ https://cdn.example/a/data000.m4s?x=1\n#EXTINF:10.0,\nhttps://cdn.example/a/data
     }
 
     #[test]
-    fn rewrites_pieces_only() {
+    fn rewrites_pieces_and_keeps_the_allow_listed_tags() {
         let p = parsed(SOUNDCLOUD).unwrap();
         let out = rewrite(&p, |n| format!("/x/{n}"));
         assert_eq!(
             out,
             "#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-TARGETDURATION:10\n#EXT-X-MEDIA-SEQUENCE:0\n#EXT-X-PLAYLIST-TYPE:VOD\n\
 #EXT-X-MAP:URI=\"/x/0\"\n#EXTINF:10.0,\n/x/1\n#EXTINF:10.0,\n/x/2\n#EXT-X-ENDLIST"
+        );
+    }
+
+    #[test]
+    fn drops_tags_off_the_allow_list_whatever_address_they_carry() {
+        let plain = rewrite(&parsed(SOUNDCLOUD).unwrap(), |n| format!("/x/{n}"));
+        for line in [
+            "#EXT-X-PART:DURATION=1,URI=\"http://192.168.1.1/part\"",
+            "#EXT-X-PRELOAD-HINT:TYPE=PART,URI=\"http://192.168.1.1/hint\"",
+            "#EXT-X-I-FRAME-STREAM-INF:BANDWIDTH=1,URI=\"http://192.168.1.1/iframes\"",
+            "#EXT-X-DATERANGE:ID=\"a\",START-DATE=\"2026-01-01T00:00:00Z\",X-ASSET-URI=\"http://192.168.1.1/asset\"",
+            "# a comment http://192.168.1.1/comment",
+        ] {
+            let p = parsed(&with_line(line)).unwrap();
+            assert_eq!(p.pieces.len(), 3, "{line}");
+            assert_eq!(rewrite(&p, |n| format!("/x/{n}")), plain, "{line}");
+        }
+    }
+
+    #[test]
+    fn the_map_piece_is_its_uri_attribute_not_one_whose_name_ends_in_uri() {
+        let text = SOUNDCLOUD.replace(
+            "#EXT-X-MAP:URI=\"https://cdn.example/a/init.mp4?x=1\"",
+            "#EXT-X-MAP:X-A-URI=\"https://cdn/init.mp4\",URI=\"http://127.0.0.1:8080/x\"",
+        );
+        let p = parsed(&text).unwrap();
+        assert_eq!(p.pieces[0].as_str(), "http://127.0.0.1:8080/x");
+        let out = rewrite(&p, |n| format!("/x/{n}"));
+        assert!(
+            out.split('\n').any(|l| l == "#EXT-X-MAP:URI=\"/x/0\""),
+            "{out}"
+        );
+        assert!(
+            !out.contains("cdn/init.mp4") && !out.contains("127.0.0.1:8080"),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn key_passes_only_as_method_none_with_no_uri_read_from_its_own_attributes() {
+        for line in [
+            "#EXT-X-KEY:KEYFORMAT=\"METHOD=NONE,\",METHOD=AES-128,URI=\"https://cdn.example/k\"",
+            "#EXT-X-KEY:METHOD=NONE,URI=\"http://192.168.1.1/k\"",
+            "#EXT-X-KEY:X-METHOD=NONE",
+            "#EXT-X-KEY",
+        ] {
+            assert!(parsed(&with_line(line)).is_err(), "{line}");
+        }
+        let out = rewrite(
+            &parsed(&with_line("#EXT-X-KEY:METHOD=NONE")).unwrap(),
+            |n| format!("/x/{n}"),
+        );
+        assert!(
+            out.split('\n').any(|l| l == "#EXT-X-KEY:METHOD=NONE"),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn a_real_soundcloud_playlist_keeps_every_piece_and_its_map() {
+        let text = include_str!("../../../src/core/fixtures/soundcloud.m3u8");
+        let p = parse(
+            text,
+            &url("https://playback.media-streaming.soundcloud.cloud/x/aac_96k/y/playlist.m3u8"),
+        )
+        .unwrap();
+        let segments: Vec<&str> = text
+            .split('\n')
+            .filter(|l| l.starts_with("https://"))
+            .collect();
+        assert_eq!(segments.len(), 25);
+        let pieces: Vec<&str> = p.pieces.iter().map(Url::as_str).collect();
+        assert_eq!(pieces[1..], segments[..]);
+        assert!(pieces[0].contains("/init.mp4?"), "{}", pieces[0]);
+        let out = rewrite(&p, |n| format!("/x/{n}"));
+        let tags: Vec<&str> = out
+            .split('\n')
+            .filter(|l| !l.starts_with("#EXTINF:"))
+            .collect();
+        let mut expected = vec![
+            "#EXTM3U".to_string(),
+            "#EXT-X-VERSION:7".into(),
+            "#EXT-X-TARGETDURATION:10".into(),
+            "#EXT-X-MEDIA-SEQUENCE:0".into(),
+            "#EXT-X-PLAYLIST-TYPE:VOD".into(),
+            "#EXT-X-MAP:URI=\"/x/0\"".into(),
+        ];
+        expected.extend((1..=25).map(|n| format!("/x/{n}")));
+        expected.push("#EXT-X-ENDLIST".into());
+        assert_eq!(tags, expected);
+        assert_eq!(
+            out.split('\n')
+                .filter(|l| l.starts_with("#EXTINF:"))
+                .count(),
+            25
         );
     }
 
