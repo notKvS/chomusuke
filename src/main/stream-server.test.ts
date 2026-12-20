@@ -31,12 +31,6 @@ test('serves the whole file', async () => {
   assert.equal(await res.text(), DATA.toString())
 })
 
-test('lets the player window read the response (hls.js fetches playlists and pieces cross-origin)', async () => {
-  const res = await fetch(`${server.baseUrl}/${HASH}/3`)
-  assert.equal(res.headers.get('access-control-allow-origin'), '*')
-  await res.arrayBuffer()
-})
-
 test('serves byte ranges with 206', async () => {
   const res = await fetch(`${server.baseUrl}/${HASH}/3`, { headers: { Range: 'bytes=2-6' } })
   assert.equal(res.status, 206)
@@ -80,7 +74,7 @@ test('rejects requests for a different Host (DNS rebinding)', async () => {
   assert.equal(status, 403)
 })
 
-test('answers are readable by the player window (its covers are tinted from their pixels)', async () => {
+test('answers are readable by the player window (covers are tinted from their pixels, hls.js fetches HLS)', async () => {
   const res = await fetch(`${server.baseUrl}/${HASH}/3`)
   assert.equal(res.headers.get('access-control-allow-origin'), '*')
   await res.arrayBuffer()
