@@ -27,15 +27,11 @@ p,h1{margin:0}
 
 <div class="ch-sun" style="position: absolute; left: 430px; top: 100px; width: 340px; height: 340px; border-radius: 50%; background-image: radial-gradient(circle, #FF5A4E 34%, transparent 37%); background-size: 14px 14px; opacity: 0.55"></div>
 
-<p style="position: absolute; right: 80px; top: 80px; writing-mode: vertical-rl; font-size: 18px; font-weight: 500; letter-spacing: 0.4em; color: #9A9AA6">音楽ストリーミング</p>
-
-<div class="ch-sticker" style="position: absolute; left: 490px; top: 160px; width: 220px; height: 220px; box-sizing: border-box; border-radius: 52px; background: #F4F1EC; border: 6px solid #0E0E12; box-shadow: 10px 10px 0 #FF5A4E; display: flex; align-items: center; justify-content: center; transform: rotate(-6deg)">
-<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 120 120">
+<div class="ch-sticker" style="position: absolute; left: 490px; top: 160px; width: 220px; height: 220px; border-radius: 52px; background: #F4F1EC; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5); display: flex; align-items: center; justify-content: center; transform: rotate(-6deg)">
+<svg xmlns="http://www.w3.org/2000/svg" width="146" height="146" viewBox="0 0 120 120">
 <path d="M95.2 89.6 A46 46 0 1 1 95.2 30.4" fill="none" stroke="#0E0E12" stroke-width="15" stroke-linecap="round"></path>
 <g class="ch-play"><path d="M51 44 L51 76 L78 60 Z" fill="#FF5A4E" stroke="#FF5A4E" stroke-width="8" stroke-linejoin="round"></path></g>
 <circle cx="108" cy="60" r="5" fill="#FF5A4E"></circle>
-<circle cx="40" cy="52" r="3.2" fill="#0E0E12"></circle>
-<circle cx="41.2" cy="50.8" r="1" fill="#F4F1EC"></circle>
 </svg>
 </div>
 

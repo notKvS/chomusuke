@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="720" viewBox="0 0 720 720" role="img" aria-label="chomusuke animated app icon">
+<title>chomusuke animated icon loop</title>
+<defs>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&amp;display=swap');
+.wave{transform-box:fill-box;transform-origin:center;animation:wave 1.2s ease-out infinite}
+.hop{transform-box:fill-box;transform-origin:center;animation:hop 1.2s ease-in-out infinite}
+.ring{transform-box:view-box;transform-origin:60px 60px;animation:spin 1.2s linear infinite}
+.play{transform-box:fill-box;transform-origin:center;animation:beat .6s ease-in-out infinite}
+.tw{transform-box:fill-box;transform-origin:center;animation:twinkle 1.4s ease-in-out infinite}
+.t{font-family:'M PLUS Rounded 1c',system-ui,sans-serif}
+@keyframes wave{0%{transform:scale(.7);opacity:.9}100%{transform:scale(1.5);opacity:0}}
+@keyframes hop{0%,100%{transform:translateY(0)}30%{transform:translateY(-14px)}55%{transform:translateY(0) scale(1.04,.96)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes beat{0%,100%{transform:scale(1)}40%{transform:scale(1.16)}}
+@keyframes twinkle{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.3) rotate(45deg);opacity:.4}}
+@media (prefers-reduced-motion: reduce){.wave,.hop,.ring,.play,.tw{animation:none}}
+</style>
+<filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="18" stdDeviation="20" flood-color="#000" flood-opacity="0.45"/></filter>
+</defs>
+<rect width="720" height="720" fill="#16161C"/>
+<circle class="wave" cx="360" cy="310" r="157" fill="none" stroke="#FF5A4E" stroke-width="6"/>
+<circle class="wave" style="animation-delay:.6s" cx="360" cy="310" r="158" fill="none" stroke="#F4F1EC" stroke-width="4"/>
+<g class="hop">
+<rect x="240" y="190" width="240" height="240" rx="56" fill="#FF5A4E" filter="url(#shadow)"/>
+<svg x="281" y="231" width="158" height="158" viewBox="0 0 120 120" overflow="visible">
+<g class="ring"><path d="M95.2 89.6 A46 46 0 1 1 95.2 30.4" fill="none" stroke="#0E0E12" stroke-width="15" stroke-linecap="round"/><circle cx="108" cy="60" r="5" fill="#0E0E12"/></g>
+<g class="play"><path d="M51 44 L51 76 L78 60 Z" fill="#F4F1EC" stroke="#F4F1EC" stroke-width="8" stroke-linejoin="round"/></g>
+</svg>
+</g>
+<svg x="176" y="176" width="40" height="40" viewBox="0 0 40 40" overflow="visible"><path class="tw" style="animation-delay:0s" d="M20 0 C21.5 14 26 18.5 40 20 C26 21.5 21.5 26 20 40 C18.5 26 14 21.5 0 20 C14 18.5 18.5 14 20 0 Z" fill="#FFD66B"/></svg>
+<svg x="512" y="160" width="28" height="28" viewBox="0 0 40 40" overflow="visible"><path class="tw" style="animation-delay:0.45s" d="M20 0 C21.5 14 26 18.5 40 20 C26 21.5 21.5 26 20 40 C18.5 26 14 21.5 0 20 C14 18.5 18.5 14 20 0 Z" fill="#F4F1EC"/></svg>
+<svg x="520" y="420" width="32" height="32" viewBox="0 0 40 40" overflow="visible"><path class="tw" style="animation-delay:0.9s" d="M20 0 C21.5 14 26 18.5 40 20 C26 21.5 21.5 26 20 40 C18.5 26 14 21.5 0 20 C14 18.5 18.5 14 20 0 Z" fill="#FFD66B"/></svg>
+<text class="t" x="364" y="570" text-anchor="middle" font-size="56" font-weight="800" letter-spacing="-1.1" fill="#FF5A4E">chomusuke</text>
+<text class="t" x="360" y="566" text-anchor="middle" font-size="56" font-weight="800" letter-spacing="-1.1" fill="#F4F1EC">chomusuke</text>
+<text class="t" x="364" y="600" text-anchor="middle" font-size="16" font-weight="500" letter-spacing="8" fill="#C9C6D2">チョムスケ</text>
+</svg>
