@@ -194,6 +194,9 @@ jobs:
   release:
     name: Publish GitHub release
     needs: [build, android, version]
+    # GitHub's macOS runners are sometimes unavailable ("job was not acquired by Runner"), which failed the whole
+    # release. Publish without the Mac build then; the Windows and Linux builds are still required (checked below).
+    if: ${{ !cancelled() && needs.version.outputs.version != '' && needs.android.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -210,6 +213,14 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+      - name: Check the builds
+        run: |
+          for f in dist/*.exe dist/latest.yml dist/*.AppImage dist/*.deb dist/latest-linux.yml dist/*.apk; do
+            [[ -e "$f" ]] || { echo "::error::$f is missing, so a build failed."; exit 1; }
+          done
+          if ! compgen -G 'dist/*.dmg' > /dev/null; then
+            echo "::warning::No macOS build: this release goes out without one."
+          fi
       # Tags the commit, writes release notes from the commits and uploads dist/* (see .releaserc.json).
       - if: needs.version.outputs.mode == 'auto'
         run: npx semantic-release
@@ -223,13 +234,26 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           gh release create "v${VERSION}" dist/* --target "$GITHUB_SHA" --title "v${VERSION}" --generate-notes --latest
+      # On "Re-run failed jobs" after a release went out without the Mac build, semantic-release finds the version
+      # already tagged and uploads nothing, so add the files the release doesn't have yet. A normal run has them all.
+      - name: Upload files missing from the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          have="$(gh release view "v${VERSION}" --json assets --jq '.assets[].name')"
+          for f in dist/*; do
+            grep -qxF "$(basename "$f")" <<< "$have" || gh release upload "v${VERSION}" "$f"
+          done
       # The macOS build isn't notarized (no Apple Developer account), so Gatekeeper calls the download "damaged".
       - name: Add macOS install note to the release
+        if: hashFiles('dist/*.dmg') != ''
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           gh release view "v${VERSION}" --json body --jq .body > notes.md
+          grep -qF "can't be opened" notes.md && exit 0
           cat >> notes.md <<'EOF'
 
           ### macOS: "Chomusuke is damaged and can't be opened"
