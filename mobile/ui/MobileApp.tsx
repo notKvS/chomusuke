@@ -2,6 +2,8 @@ import { onBackButtonPress } from '@tauri-apps/api/app'
 import { useEffect, useRef, useState } from 'react'
 import { ArtistSearchContext } from '../../src/renderer/src/components/ArtistLink'
 import { Icon } from '../../src/renderer/src/components/Icon'
+import { Particles } from '../../src/renderer/src/components/mascot/Particles'
+import { Splash } from '../../src/renderer/src/components/mascot/Splash'
 import { PageContent } from '../../src/renderer/src/PageContent'
 import { queueEdges } from '../../src/renderer/src/queue'
 import { useAppearance } from '../../src/renderer/src/theme/useAppearance'
@@ -20,6 +22,7 @@ export function MobileApp() {
   const [toast, setToast] = useToast()
   const [nowPlayingOpen, setNowPlayingOpen] = useState(false)
   const looks = useAppearance()
+  const [showSplash] = useState(looks.appearance.splash)
   const shell = useShell(setToast, createNativeAudio)
   const { ratings, playlists, player, nav, loaded, queue, loader, searches, runSearch, goSettings } = shell
   const { view, goTo, goBack, canGoBack } = nav
@@ -49,6 +52,9 @@ export function MobileApp() {
   return (
     <ArtistSearchContext.Provider value={shell.searchArtist}>
       <div className={`mobile-app ${player.track ? 'has-player' : ''}`}>
+        {looks.appearance.particles !== 'off' && (
+          <Particles kind={looks.appearance.particles} count={looks.appearance.particleCount} />
+        )}
         <MobileTopBar
           // A new page starts with the search field closed; a search page opens it with its query.
           key={view.kind === 'search' ? `search:${view.query}` : view.kind}
@@ -99,6 +105,7 @@ export function MobileApp() {
             ratings={ratings}
             playlists={playlists}
             mode={looks.appearance.mode}
+            seekThumb={looks.appearance.seekThumb}
             queue={queue.queue ? queueEdges(queue.queue) : undefined}
             onOpenAlbum={() => {
               setNowPlayingOpen(false)
@@ -115,6 +122,7 @@ export function MobileApp() {
             </button>
           </div>
         )}
+        {showSplash && <Splash />}
       </div>
     </ArtistSearchContext.Provider>
   )

@@ -2,6 +2,7 @@ import '../../src/renderer/src/global-styles'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ErrorBoundary } from '../../src/renderer/src/components/ErrorBoundary'
+import { installPressFeedback } from '../../src/renderer/src/press'
 import { applyTheme, loadAppearance, loadBackgroundImage } from '../../src/renderer/src/theme/dom'
 import { createPhoneApi } from './api.ts'
 import { MobileApp } from './MobileApp.tsx'
@@ -11,6 +12,7 @@ import { installTauriPlatform } from './platform.ts'
 // is the log (logcat), and window.chomusuke.log writes to it.
 
 applyTheme(loadAppearance(), loadBackgroundImage())
+installPressFeedback()
 
 const root = document.getElementById('root')
 if (!root) throw new Error('index.html is missing #root')

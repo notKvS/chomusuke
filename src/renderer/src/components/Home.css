@@ -61,7 +61,7 @@
     filter: drop-shadow(0 0.625rem 1.875rem rgb(var(--accent-rgb) / 0.35));
   }
 
-  /* Phone: a smaller hero, and shelves that scroll sideways instead of wrapping. */
+  /* Phone: a smaller hero, and shelves as two columns that scroll down with the page. */
   @media (max-width: 37.5rem) {
     .hero {
       margin-bottom: 1.5rem;
@@ -85,20 +85,8 @@
     }
 
     .shelf__grid {
-      grid-auto-flow: column;
-      grid-template-columns: none;
-      grid-auto-columns: 9.5rem;
-      gap: 1rem;
-      margin: 0 -1rem;
-      padding: 0 1rem 0.5rem;
-      overflow-x: auto;
-      scroll-padding-inline: 1rem;
-      scroll-snap-type: x mandatory;
-      scrollbar-width: none;
-    }
-
-    .shelf__grid > * {
-      scroll-snap-align: start;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.5rem 1rem;
     }
   }
 }

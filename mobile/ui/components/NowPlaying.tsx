@@ -4,6 +4,7 @@ import { Cover } from '../../../src/renderer/src/components/Cover'
 import { Icon } from '../../../src/renderer/src/components/Icon'
 import { LyricsPanel } from '../../../src/renderer/src/components/LyricsPanel'
 import { RateButtons } from '../../../src/renderer/src/components/RateButtons'
+import { seekPicture } from '../../../src/renderer/src/components/seekThumbs'
 import { formatTime } from '../../../src/renderer/src/format'
 import { usePlaybackTime } from '../../../src/renderer/src/playbackTime'
 import type { Appearance } from '../../../src/renderer/src/theme/appearance'
@@ -16,13 +17,14 @@ interface Props {
   ratings: Ratings
   playlists: Playlists
   mode: Appearance['mode']
+  seekThumb: Appearance['seekThumb']
   /** Set while a playlist (or the liked list) plays across albums: previous/next step through it too. */
   queue?: { hasNext: boolean; hasPrev: boolean }
   onOpenAlbum: () => void
   onClose: () => void
 }
 
-export function NowPlaying({ player, ratings, playlists, mode, queue, onOpenAlbum, onClose }: Props) {
+export function NowPlaying({ player, ratings, playlists, mode, seekThumb, queue, onOpenAlbum, onClose }: Props) {
   const [lyricsOpen, setLyricsOpen] = useState(false)
   const { state, track } = player
   const { currentTime, bufferedEnd } = usePlaybackTime(player.time)
@@ -32,6 +34,7 @@ export function NowPlaying({ player, ratings, playlists, mode, queue, onOpenAlbu
   const pct = (value: number) => (duration > 0 ? `${Math.min(100, (value / duration) * 100)}%` : '0%')
   const hasPrev = state.index > 0 || currentTime > 0 || Boolean(queue?.hasPrev)
   const hasNext = state.index + 1 < state.album.tracks.length || Boolean(queue?.hasNext)
+  const picture = seekPicture(seekThumb, state.isPlaying)
 
   return (
     <div className="now-playing" role="dialog" aria-modal="true" aria-label="Now playing">
@@ -78,19 +81,22 @@ export function NowPlaying({ player, ratings, playlists, mode, queue, onOpenAlbu
       </div>
 
       <div
-        className="now-playing__seek"
+        className={`now-playing__seek${picture ? ' has-picture' : ''}${state.isPlaying ? ' is-playing' : ''}`}
         style={{ '--played': pct(currentTime), '--buffered': pct(bufferedEnd) } as CSSProperties}
       >
-        <input
-          type="range"
-          min={0}
-          max={duration || 0}
-          step={0.1}
-          value={Math.min(currentTime, duration || 0)}
-          onChange={e => player.seek(Number(e.target.value))}
-          disabled={!duration}
-          aria-label="Seek"
-        />
+        <div className="now-playing__bar">
+          <input
+            type="range"
+            min={0}
+            max={duration || 0}
+            step={0.1}
+            value={Math.min(currentTime, duration || 0)}
+            onChange={e => player.seek(Number(e.target.value))}
+            disabled={!duration}
+            aria-label="Seek"
+          />
+          {picture && <img className="now-playing__thumb" src={picture} alt="" draggable={false} />}
+        </div>
         <div className="now-playing__times">
           <span>{formatTime(currentTime)}</span>
           <span>{formatTime(duration)}</span>

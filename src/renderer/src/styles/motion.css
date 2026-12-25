@@ -12,6 +12,7 @@
     .chomu,
     .loader-scene *,
     .progress__thumb img,
+    .now-playing__thumb,
     .select__menu,
     .select__check {
       /* biome-ignore lint/complexity/noImportantStyles: reduced motion must beat every component's animation */
