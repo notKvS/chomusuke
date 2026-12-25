@@ -44,9 +44,14 @@ export function checkedPlugins(manifests: PluginManifest[]): PluginManifest[] {
   )
 }
 
-/** The hook for the future "not a bot" rule: turn such a failure into a `warn` here. Today every step stands. */
+/**
+ * YouTube asks data-centre addresses like GitHub's runners to sign in, but not home connections, where the same steps
+ * pass. From the check that says nothing about the plugin, so it is a warning: no issue is filed for it.
+ */
+const NOT_A_BOT = /sign in to confirm you.re not a bot/i
+
 export function classify(step: StepResult): StepResult {
-  return step
+  return step.kind === 'fail' && NOT_A_BOT.test(step.detail) ? { ...step, kind: 'warn' } : step
 }
 
 /**

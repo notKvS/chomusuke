@@ -173,6 +173,34 @@ test('a live HLS playlist fails', async () => {
   assert.equal(results.at(-1)?.kind, 'fail')
 })
 
+test("YouTube's “not a bot” wall is a warning, not a failure", async () => {
+  const plugin = {
+    search: async () => [searchResult],
+    open: async () => {
+      throw new Error('Sign in to confirm you’re not a bot')
+    }
+  }
+  const results = await checkPlugin(manifestOf('youtube-music'), plugin, (async () =>
+    assert.fail('no fetch')) as typeof fetch)
+  assert.equal(results.find(r => r.step === 'open')?.kind, 'warn', JSON.stringify(results))
+  assert.equal(
+    results.some(r => r.kind === 'fail'),
+    false
+  )
+})
+
+test('any other open error still fails', async () => {
+  const plugin = {
+    search: async () => [searchResult],
+    open: async () => {
+      throw new Error('This video is unavailable')
+    }
+  }
+  const results = await checkPlugin(manifestOf('youtube-music'), plugin, (async () =>
+    assert.fail('no fetch')) as typeof fetch)
+  assert.equal(results.find(r => r.step === 'open')?.kind, 'fail')
+})
+
 test('a step past the time limit fails', async () => {
   const plugin = { search: () => new Promise(() => {}) }
   const results = await checkPlugin(
