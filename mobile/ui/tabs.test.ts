@@ -2,11 +2,12 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { TAB_TITLES, TABS, tabOf } from './tabs.ts'
 
-test('four tabs, in order, with their icons and names', () => {
+test('five tabs, in order, with their icons and names', () => {
   assert.deepEqual(
     TABS.map(t => [t.tab, t.icon, t.label]),
     [
       ['home', 'home', 'Home'],
+      ['search', 'search', 'Search'],
       ['explore', 'explore', 'Explore'],
       ['library', 'library', 'Library'],
       ['settings', 'settings', 'Settings']
@@ -26,8 +27,12 @@ test('liked, saved and playlists stay under Library', () => {
   assert.equal(tabOf({ kind: 'playlist', id: 'p' }), 'library')
 })
 
-test('tab roots map to themselves; search and albums to none', () => {
+test('tab roots map to themselves; albums to none', () => {
   for (const kind of ['home', 'explore', 'library'] as const) assert.equal(tabOf({ kind }), kind)
-  assert.equal(tabOf({ kind: 'search', query: 'x' }), undefined)
   assert.equal(tabOf({ kind: 'album', infoHash: 'h' }), undefined)
+})
+
+test('the search page and its results belong to the Search tab', () => {
+  assert.equal(tabOf({ kind: 'search', query: '' }), 'search')
+  assert.equal(tabOf({ kind: 'search', query: 'x' }), 'search')
 })

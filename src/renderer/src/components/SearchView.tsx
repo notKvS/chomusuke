@@ -38,6 +38,18 @@ export function SearchView({ search, isPlaying, onPlaySong, onOpenAlbum, onRetry
   const results = search.status === 'done' ? search.results : null
   const noSources = results !== null && results.sections.length === 0
 
+  // The phone's Search tab opens the page before anything has been typed.
+  if (!search.query) {
+    return (
+      <div className="page search">
+        <div className="search__message">
+          <Icon name="search" size={40} />
+          <p>Search songs, albums and artists on your plugins, or paste a magnet link.</p>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="page search">
       <h1 className="search__title">Results for “{search.query}”</h1>

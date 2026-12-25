@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import { Cover } from '../../../src/renderer/src/components/Cover'
 import { Icon } from '../../../src/renderer/src/components/Icon'
+import { Marquee } from '../../../src/renderer/src/components/Marquee'
 import { usePlaybackTime } from '../../../src/renderer/src/playbackTime'
 import type { Player } from '../../../src/renderer/src/usePlayer'
 
@@ -16,7 +17,7 @@ export function MiniPlayer({ player, onOpen }: { player: Player; onOpen: () => v
       <button type="button" className="mini-player__open" onClick={onOpen} aria-label={`Now playing: ${track.title}`}>
         <Cover src={state.album.coverUrl} size={40} className="mini-player__cover" />
         <span className="mini-player__text">
-          <span className="mini-player__title">{track.title}</span>
+          <Marquee className="mini-player__title" text={track.title} />
           <span className="mini-player__artist">{track.artist ?? state.album.artist ?? state.album.title}</span>
         </span>
       </button>

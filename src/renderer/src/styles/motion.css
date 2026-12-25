@@ -13,6 +13,7 @@
     .loader-scene *,
     .progress__thumb img,
     .now-playing__thumb,
+    .now-playing__backdrop img,
     .select__menu,
     .select__check {
       /* biome-ignore lint/complexity/noImportantStyles: reduced motion must beat every component's animation */

@@ -1,0 +1,56 @@
+@layer components {
+  .marquee {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .marquee.is-scrolling {
+    text-overflow: clip;
+    mask-image: linear-gradient(90deg, #000 calc(100% - 1rem), transparent);
+  }
+
+  /* Still text stays inline so the box's ellipsis applies; scrolling text moves as one block. */
+  .marquee.is-scrolling .marquee__track {
+    display: inline-block;
+    animation: marquee-scroll var(--marquee-duration) linear 1s infinite;
+  }
+
+  /* The gap between the text and its copy; one loop moves by the text and this gap together. */
+  .marquee.is-scrolling .marquee__copy {
+    padding-right: 2.5rem;
+  }
+
+  /* After one loop the copy sits exactly where the text began, so jumping back to 0 can't be seen. The hold at the
+     start is the pause before each loop. */
+  @keyframes marquee-scroll {
+    0%,
+    15% {
+      transform: translateX(0);
+    }
+    100% {
+      transform: translateX(calc(-1 * var(--marquee-distance)));
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .marquee.is-scrolling {
+      text-overflow: ellipsis;
+      mask-image: none;
+    }
+
+    .marquee.is-scrolling .marquee__track {
+      display: inline;
+      animation: none;
+    }
+
+    .marquee.is-scrolling .marquee__copy {
+      padding-right: 0;
+    }
+
+    .marquee__copy + .marquee__copy {
+      display: none;
+    }
+  }
+}

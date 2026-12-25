@@ -98,7 +98,16 @@ export function MobileApp() {
           )}
         </main>
         <MiniPlayer player={player} onOpen={() => setNowPlayingOpen(true)} />
-        <TabBar active={tab} onSelect={next => (next === 'settings' ? goSettings() : goTo({ kind: next }))} />
+        <TabBar
+          active={tab}
+          onSelect={next =>
+            next === 'settings'
+              ? goSettings()
+              : next === 'search'
+                ? goTo({ kind: 'search', query: '' })
+                : goTo({ kind: next })
+          }
+        />
         {showNowPlaying && (
           <NowPlaying
             player={player}

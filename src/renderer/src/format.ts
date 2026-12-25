@@ -7,6 +7,15 @@ export function formatTime(seconds: number): string {
   return h ? `${h}:${String(m).padStart(2, '0')}:${rest}` : `${m}:${rest}`
 }
 
+/** `text` cut to at most `max` characters plus “…”, at a word break when one is near. */
+export function ellipsize(text: string, max: number): string {
+  if (text.length <= max) return text
+  let cut = text.slice(0, max)
+  const space = cut.lastIndexOf(' ')
+  if (text[max] !== ' ' && space > max / 2) cut = cut.slice(0, space)
+  return `${cut.trimEnd()}…`
+}
+
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
   const units = ['KB', 'MB', 'GB', 'TB']
