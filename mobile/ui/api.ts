@@ -13,6 +13,7 @@ import { CoverFinder } from '../../src/core/providers/covers.ts'
 import { ProviderRegistry } from '../../src/core/providers/registry.ts'
 import { ProviderSettingsStore, type SecretBox } from '../../src/core/providers/settings.ts'
 import { RatingsStore } from '../../src/core/ratings.ts'
+import { RecentAlbums } from '../../src/core/recent.ts'
 import { createSimilarSongs } from '../../src/core/similar.ts'
 import { regionOf } from '../../src/renderer/src/components/explore-choice.ts'
 import type { ChomusukeApi, LibraryView, TorrentStats, UpdateState } from '../../src/shared/types.ts'
@@ -64,7 +65,8 @@ export async function createPhoneApi({
   const ratings = new RatingsStore(`${dataDir}/ratings.json`)
   const playlists = new PlaylistStore(`${dataDir}/playlists.json`)
   const history = new PlayHistory(`${dataDir}/history.json`)
-  await Promise.all([settings.load(), ratings.load(), playlists.load(), history.load()])
+  const recent = new RecentAlbums(`${dataDir}/recent.json`)
+  await Promise.all([settings.load(), ratings.load(), playlists.load(), history.load(), recent.load()])
   try {
     await settings.syncBundled(BUNDLED_REPOSITORY, bundledPlugins())
   } catch (err) {
@@ -108,6 +110,7 @@ export async function createPhoneApi({
     ratings,
     playlists,
     history,
+    recent,
     artistInfo: createArtistLookup(),
     similarSongs: createSimilarSongs(),
     rebuildProviders,

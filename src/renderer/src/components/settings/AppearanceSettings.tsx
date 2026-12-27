@@ -23,6 +23,7 @@ import { rem } from '../../units'
 import { Range } from '../controls/Range'
 import { Segmented } from '../controls/Segmented'
 import { SettingField } from '../controls/SettingField'
+import { SettingRow } from '../controls/SettingRow'
 import { StatusLine } from '../controls/StatusLine'
 import { Swatches } from '../controls/Swatches'
 import { Switch } from '../controls/Switch'
@@ -190,6 +191,16 @@ export function AppearanceSettings({ controls }: { controls: AppearanceControls 
 
       <section className="shelf">
         <h2 className="shelf__title">Colours</h2>
+        <SettingRow
+          title="Follow the album cover"
+          hint="While a song plays, the app takes its colours from the cover. The settings below show when there's no cover."
+        >
+          <Switch
+            checked={a.followPoster}
+            onChange={followPoster => update({ followPoster })}
+            label="Follow the album cover"
+          />
+        </SettingRow>
         <div className="setting-grid">
           <SettingField label="Mode">
             <Segmented labels={LABELS} options={MODES} value={a.mode} onChange={mode => update({ mode })} />

@@ -25,6 +25,8 @@ interface Props {
   queue?: { label: string; hasNext: boolean; hasPrev: boolean }
   lyricsOpen: boolean
   onToggleLyrics: () => void
+  /** Opens Now Playing full screen: from the button, or a click anywhere on the bar that isn't a control. */
+  onExpand: () => void
 }
 
 /**
@@ -39,7 +41,8 @@ export function PlayerBar({
   seekThumb,
   queue,
   lyricsOpen,
-  onToggleLyrics
+  onToggleLyrics,
+  onExpand
 }: Props) {
   const { state, track, audio } = player
   const { currentTime, bufferedEnd } = usePlaybackTime(player.time)
@@ -73,7 +76,15 @@ export function PlayerBar({
   const volumeIcon = state.muted || state.volume === 0 ? 'volumeOff' : state.volume < 0.5 ? 'volumeLow' : 'volume'
 
   return (
-    <footer className="player">
+    // A click on the bar's empty space is a mouse shortcut; the expand button is the keyboard way in.
+    // biome-ignore lint/a11y/noStaticElementInteractions: see above
+    // biome-ignore lint/a11y/useKeyWithClickEvents: see above
+    <footer
+      className="player"
+      onClick={event => {
+        if (!(event.target as Element).closest('button, a, input, [role="menu"], .progress')) onExpand()
+      }}
+    >
       <div
         className={`progress${state.isPlaying ? ' is-playing' : ''}`}
         ref={progressRef}
@@ -189,6 +200,15 @@ export function PlayerBar({
             aria-label="Volume"
           />
         </div>
+        <button
+          type="button"
+          className="icon-button"
+          onClick={onExpand}
+          aria-label="Open Now Playing"
+          title="Now Playing"
+        >
+          <Icon name="arrowUp" size={20} />
+        </button>
       </div>
     </footer>
   )

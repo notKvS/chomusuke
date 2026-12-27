@@ -1,4 +1,4 @@
-<p align="center"><img src=".github/assets/anime-edition.svg" alt="Chomusuke, anime edition" width="100%"></p>
+<p align="center"><img src=".github/assets/chomusuke-readme-banner.svg" alt="Chomusuke, anime edition" width="100%"></p>
 
 <hr/>
 
@@ -8,8 +8,7 @@ from torrents</b> </i>
 > **Not just another YouTube client, but one player for all your music sources at once.** Free-music archives,
 > streaming services, torrent indexers and any plugin you add, all in one search. When one site changes or goes down,
 > the others keep playing. On top of that, it can stream from torrents too: whole albums, exactly as they were
-> released, lossless FLAC and all. No account, no ads, no single company that can switch it off, and your listening
-> history never leaves your device.
+> released, lossless FLAC and all. No account, no ads, no single company that can switch it off. 😉
 
 ## ✨ Features
 

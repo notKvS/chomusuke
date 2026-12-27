@@ -61,6 +61,58 @@
     filter: drop-shadow(0 0.625rem 1.875rem rgb(var(--accent-rgb) / 0.35));
   }
 
+  .shelf__head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .shelf__head .shelf__title {
+    margin-bottom: 0;
+  }
+
+  .shelf__arrows {
+    display: flex;
+    flex: none;
+    gap: 0.5rem;
+  }
+
+  .shelf__arrows .icon-button {
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 0.0625rem solid rgb(var(--ink-rgb) / 0.16);
+  }
+
+  .shelf__arrows .icon-button:disabled {
+    opacity: 0.35;
+  }
+
+  /* One row that pages sideways. The padding (taken back by the margin) leaves room for a card's lift and shadow,
+     which the scroller would otherwise clip. */
+  .shelf__row {
+    display: grid;
+    grid-auto-columns: 11rem;
+    grid-auto-flow: column;
+    gap: 1.5rem;
+    margin: -0.75rem -0.5rem -1rem;
+    padding: 0.75rem 0.5rem 1rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline: 0.5rem;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+
+  .shelf__row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .shelf__row > .card {
+    scroll-snap-align: start;
+  }
+
   /* Phone: a smaller hero, and shelves as two columns that scroll down with the page. */
   @media (max-width: 37.5rem) {
     .hero {
@@ -87,6 +139,12 @@
     .shelf__grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 1.5rem 1rem;
+    }
+
+    /* A bit of the next card peeks in, to show the row goes on. */
+    .shelf__row {
+      grid-auto-columns: calc((100% - 2rem) / 2.3);
+      gap: 1rem;
     }
   }
 }

@@ -1,9 +1,87 @@
 @layer components {
-  .settings__tabs {
-    margin-bottom: 1.75rem;
+  .settings__head {
+    margin-bottom: 1.5rem;
+  }
+
+  .settings__head .search__title {
+    margin-bottom: 0;
+  }
+
+  .settings__back {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    margin-bottom: 0.5rem;
+    color: var(--text-2);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  .settings__back:hover {
+    color: var(--text);
   }
 
   .settings__panel .sources__lead {
     margin-top: 0;
+  }
+
+  .settings__list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .settings__row {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    width: 100%;
+    padding: 0.75rem 0.5rem;
+    border-radius: 0.875rem;
+    color: var(--text);
+    text-align: left;
+  }
+
+  .settings__row:active {
+    background: rgb(var(--ink-rgb) / 0.06);
+  }
+
+  .settings__row-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 0.75rem;
+    color: var(--accent);
+    background: rgb(var(--accent-rgb) / 0.12);
+  }
+
+  .settings__row-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .settings__row-label {
+    font-size: 1rem;
+    font-weight: 700;
+  }
+
+  .settings__row-blurb {
+    overflow: hidden;
+    color: var(--text-2);
+    font-size: 0.8125rem;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .settings__row-go {
+    flex: none;
+    color: var(--text-3);
   }
 }

@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720" role="img" aria-label="chomusuke anime edition logo">
+<title>chomusuke anime edition</title>
+<defs>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&amp;display=swap');
+.lines{transform-box:view-box;transform-origin:600px 330px;animation:spin 90s linear infinite}
+.sun{transform-box:fill-box;transform-origin:center;animation:breathe 2.4s ease-in-out infinite}
+.bob{transform-box:fill-box;transform-origin:center;animation:bob 2.4s ease-in-out infinite}
+.play{transform-box:fill-box;transform-origin:center;animation:pulse .6s ease-in-out infinite}
+.tw{transform-box:fill-box;transform-origin:center;animation:twinkle 1.6s ease-in-out infinite}
+.note{animation:note 2s ease-out infinite}
+.burst{transform-box:fill-box;transform-origin:0% 100%;animation:pop 2.4s ease-in-out infinite}
+.t{font-family:'M PLUS Rounded 1c','Arial Rounded MT Bold','Nunito','Segoe UI',system-ui,sans-serif}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(-6deg)}50%{transform:translateY(-16px) rotate(-2deg)}}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.14)}}
+@keyframes twinkle{0%,100%{transform:scale(1) rotate(0deg);opacity:1}50%{transform:scale(.35) rotate(45deg);opacity:.4}}
+@keyframes note{0%{transform:translate(0,0);opacity:1}100%{transform:translate(22px,-70px);opacity:0}}
+@keyframes pop{0%,60%,100%{transform:scale(1);opacity:1}75%{transform:scale(1.25);opacity:.6}}
+@media (prefers-reduced-motion: reduce){.lines,.sun,.bob,.play,.tw,.note,.burst{animation:none}}
+</style>
+<pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="7" cy="7" r="3.3" fill="#FF5A4E"/></pattern>
+<clipPath id="sunclip"><circle cx="600" cy="270" r="170"/></clipPath>
+<filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="18" stdDeviation="20" flood-color="#000" flood-opacity="0.5"/></filter>
+</defs>
+<rect width="1200" height="720" fill="#0E0E12"/>
+<g class="lines" fill="#F4F1EC" fill-opacity="0.07"><polygon points="850,330 1500,321 1500,339"></polygon><polygon points="881,401 1477,533 1467,570"></polygon><polygon points="890,487 1395,751 1386,768"></polygon><polygon points="908,536 1359,814 1338,846"></polygon><polygon points="767,516 1209,992 1195,1005"></polygon><polygon points="735,587 1036,1118 1002,1135"></polygon><polygon points="726,635 953,1158 936,1165"></polygon><polygon points="653,696 748,1218 710,1223"></polygon><polygon points="574,579 515,1226 497,1224"></polygon><polygon points="543,614 443,1216 406,1209"></polygon><polygon points="458,628 221,1146 204,1138"></polygon><polygon points="363,614 39,1034 10,1010"></polygon><polygon points="423,507 -30,973 -43,960"></polygon><polygon points="351,478 -164,806 -183,774"></polygon><polygon points="284,424 -260,595 -266,577"></polygon><polygon points="237,402 -279,524 -286,487"></polygon><polygon points="350,317 -299,292 -298,273"></polygon><polygon points="323,244 -265,81 -254,45"></polygon><polygon points="295,204 -235,-6 -228,-23"></polygon><polygon points="304,109 -132,-193 -110,-223"></polygon><polygon points="443,136 26,-363 41,-375"></polygon><polygon points="439,89 84,-408 116,-429"></polygon><polygon points="490,19 291,-515 308,-521"></polygon><polygon points="566,-38 499,-564 536,-568"></polygon><polygon points="600,80 591,-570 609,-570"></polygon><polygon points="671,49 803,-547 840,-537"></polygon><polygon points="757,40 1021,-465 1038,-456"></polygon><polygon points="806,22 1084,-429 1116,-408"></polygon><polygon points="786,163 1262,-279 1275,-265"></polygon><polygon points="857,195 1388,-106 1405,-72"></polygon><polygon points="905,204 1428,-23 1435,-6"></polygon><polygon points="966,277 1488,182 1493,220"></polygon></g>
+<g class="sun" opacity="0.55"><rect x="430" y="100" width="340" height="340" fill="url(#dots)" clip-path="url(#sunclip)"/></g>
+<g class="bob">
+<rect x="500" y="170" width="220" height="220" rx="52" fill="#FF5A4E"/>
+<rect x="493" y="163" width="214" height="214" rx="49" fill="#F4F1EC" stroke="#0E0E12" stroke-width="6"/>
+<g transform="translate(527 197) scale(1.2167)">
+<path d="M95.2 89.6 A46 46 0 1 1 95.2 30.4" fill="none" stroke="#0E0E12" stroke-width="15" stroke-linecap="round"/>
+<g class="play"><path d="M51 44 L51 76 L78 60 Z" fill="#FF5A4E" stroke="#FF5A4E" stroke-width="8" stroke-linejoin="round"/></g>
+<circle cx="108" cy="60" r="5" fill="#FF5A4E"/>
+</g>
+</g>
+<g transform="translate(716 112)"><g class="burst" stroke="#F4F1EC" stroke-width="6" stroke-linecap="round"><line x1="6" y1="50" x2="14" y2="22"/><line x1="20" y1="52" x2="44" y2="30"/><line x1="22" y1="40" x2="40" y2="8"/></g></g>
+<g transform="translate(404 150) scale(1.100)"><g class="tw" style="animation-delay:0s"><path d="M20 0 C21.5 14 26 18.5 40 20 C26 21.5 21.5 26 20 40 C18.5 26 14 21.5 0 20 C14 18.5 18.5 14 20 0 Z" fill="#F4F1EC"/></g></g>
+<g transform="translate(800 182) scale(0.700)"><g class="tw" style="animation-delay:0.5s"><path d="M20 0 C21.5 14 26 18.5 40 20 C26 21.5 21.5 26 20 40 C18.5 26 14 21.5 0 20 C14 18.5 18.5 14 20 0 Z" fill="#FFD66B"/></g></g>
+<g transform="translate(770 368) scale(0.900)"><g class="tw" style="animation-delay:1s"><path d="M20 0 C21.5 14 26 18.5 40 20 C26 21.5 21.5 26 20 40 C18.5 26 14 21.5 0 20 C14 18.5 18.5 14 20 0 Z" fill="#F4F1EC"/></g></g>
+<g transform="translate(432 376) scale(0.550)"><g class="tw" style="animation-delay:0.25s"><path d="M20 0 C21.5 14 26 18.5 40 20 C26 21.5 21.5 26 20 40 C18.5 26 14 21.5 0 20 C14 18.5 18.5 14 20 0 Z" fill="#FFD66B"/></g></g>
+<g transform="translate(740 250)"><g class="note"><path d="M12 6 L30 2 L30 30" fill="none" stroke="#FF5A4E" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 6 L12 36" stroke="#FF5A4E" stroke-width="4" stroke-linecap="round"/><ellipse cx="7" cy="37" rx="7" ry="5.5" fill="#FF5A4E"/><ellipse cx="25" cy="31" rx="7" ry="5.5" fill="#FF5A4E"/></g></g>
+<g transform="translate(772 300)"><g class="note" style="animation-delay:1s"><path d="M10 28 L10 3 Q16 8 22 9" fill="none" stroke="#F4F1EC" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="6" cy="28" rx="6.5" ry="5" fill="#F4F1EC"/></g></g>
+<text class="t" x="605" y="535" text-anchor="middle" font-size="96" font-weight="800" letter-spacing="-1.9" fill="#FF5A4E">chomusuke</text>
+<text class="t" x="600" y="530" text-anchor="middle" font-size="96" font-weight="800" letter-spacing="-1.9" fill="#F4F1EC">chomusuke</text>
+<text class="t" x="606" y="584" text-anchor="middle" font-size="20" font-weight="500" letter-spacing="12" fill="#C9C6D2">チョムスケ</text>
+</svg>

@@ -74,7 +74,7 @@ function HistorySettings() {
       <div className="sharing">
         <SettingRow
           title="Songs Home remembers"
-          hint="Home suggests more from the artists and genres you play most. The list stays on this computer and holds your last 500 songs."
+          hint="Home suggests more from the artists and genres you play most. The list stays on this computer and holds your last 500 songs; clearing it also empties Listen again."
         >
           <button type="button" className="pill-button" disabled={!size} onClick={() => void clear()}>
             {size === null ? 'Clear history' : `Clear ${size} ${size === 1 ? 'song' : 'songs'}`}

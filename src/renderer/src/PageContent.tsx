@@ -1,4 +1,4 @@
-import type { Album, SearchAlbum, SearchSong, SongRef } from '../../shared/types'
+import type { Album, RecentAlbum, SearchAlbum, SearchSong, SongRef } from '../../shared/types'
 import { AlbumError, AlbumLoading, AlbumView } from './components/AlbumView'
 import { ExploreView } from './components/ExploreView'
 import { Home } from './components/Home'
@@ -26,6 +26,7 @@ interface Props {
   looks: AppearanceControls
   onOpenAlbum: (infoHash: string, autoplay?: boolean) => void
   onOpenSearchAlbum: (album: SearchAlbum, autoplay: Autoplay) => void
+  onOpenRecent: (album: RecentAlbum, autoplay: boolean) => void
   onOpenLibraryAlbum: (infoHash: string) => void
   onPlaySong: (song: SearchSong) => void
   isSongPlaying: (song: SearchSong) => boolean
@@ -37,7 +38,7 @@ interface Props {
     start: number,
     options?: { shuffle?: boolean; playlistId?: string }
   ) => void
-  onSettings: (section: SettingsSection) => void
+  onSettings: (section?: SettingsSection) => void
   onManagePlugins: () => void
   onManageCharts: () => void
   onHome: () => void
@@ -47,7 +48,14 @@ export function PageContent(props: Props) {
   const { view, player, ratings, playlists } = props
   switch (view.kind) {
     case 'home':
-      return <Home albums={props.albums} onOpenAlbum={props.onOpenAlbum} onOpenSearchAlbum={props.onOpenSearchAlbum} />
+      return (
+        <Home
+          albums={props.albums}
+          onOpenAlbum={props.onOpenAlbum}
+          onOpenRecent={props.onOpenRecent}
+          onOpenSearchAlbum={props.onOpenSearchAlbum}
+        />
+      )
     case 'search':
       return (
         <SearchView

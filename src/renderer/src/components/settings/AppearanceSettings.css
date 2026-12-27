@@ -134,10 +134,10 @@
     background: var(--accent);
   }
 
+  /* One setting per line, each across the full width, like the other settings pages' rows. */
   .setting-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(18.75rem, 1fr));
-    gap: 0.875rem 1.75rem;
+    gap: 0.875rem;
   }
 
   .font-sample {

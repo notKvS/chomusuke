@@ -20,15 +20,6 @@
       0 1rem 2.5rem rgb(0 0 0 / 0.35);
   }
 
-  /* With a cover to take colours from: a soft diagonal blend of its two main colours (still see-through). */
-  .lyrics.has-tint {
-    background: linear-gradient(
-      165deg,
-      color-mix(in srgb, var(--lyrics-from) 85%, transparent),
-      color-mix(in srgb, var(--lyrics-to) 85%, transparent)
-    );
-  }
-
   .lyrics__head {
     display: flex;
     align-items: center;
@@ -88,19 +79,49 @@
     overflow-wrap: anywhere;
   }
 
-  /* Synced: the line being sung is lit, the rest recede. */
+  /* Synced: the line being sung is lit and the rest recede with distance, fainter, softer and a touch smaller the
+     further they are, so the eye stays on the current line. */
   .lyrics__lines.is-synced .lyrics__line {
     color: var(--text-2);
-    opacity: 0.6;
+    transform-origin: left center;
     transition:
-      color 0.25s,
-      opacity 0.25s;
+      color 0.4s,
+      opacity 0.4s cubic-bezier(0.41, 0, 0.12, 0.99),
+      filter 0.4s cubic-bezier(0.41, 0, 0.12, 0.99),
+      transform 0.4s cubic-bezier(0.41, 0, 0.12, 0.99);
+  }
+
+  .lyrics__lines.is-synced .lyrics__line:not(.is-active) {
+    transform: scale(0.98);
+  }
+
+  /* Kept readable: the nearest lines only dim, and even the farthest blur by under a pixel. */
+  .lyrics__lines.is-synced .lyrics__line[data-distance='1'] {
+    opacity: 0.9;
+  }
+
+  .lyrics__lines.is-synced .lyrics__line[data-distance='2'] {
+    opacity: 0.8;
+  }
+
+  .lyrics__lines.is-synced .lyrics__line[data-distance='3'] {
+    opacity: 0.72;
+    filter: blur(0.025rem);
+  }
+
+  .lyrics__lines.is-synced .lyrics__line[data-distance='4'] {
+    opacity: 0.64;
+    filter: blur(0.0375rem);
+  }
+
+  .lyrics__lines.is-synced .lyrics__line[data-distance='5'] {
+    opacity: 0.58;
+    filter: blur(0.05rem);
   }
 
   .lyrics__lines.is-synced .lyrics__line.is-active {
     color: var(--text);
     font-weight: 700;
-    opacity: 1;
   }
 
   .lyrics__foot {

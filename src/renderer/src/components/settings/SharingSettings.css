@@ -3,7 +3,6 @@
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
-    max-width: var(--settings-measure);
   }
 
   .sharing__stats {
@@ -22,7 +21,6 @@
     display: flex;
     align-items: center;
     gap: 1rem;
-    max-width: var(--settings-measure);
   }
 
   .library__heading .shelf__title {

@@ -7,7 +7,8 @@ export type Page =
   | { kind: 'home' }
   | { kind: 'search'; query: string }
   | { kind: 'explore' }
-  | { kind: 'settings'; section: SettingsSection }
+  /** No section: the phone's list of sections. */
+  | { kind: 'settings'; section?: SettingsSection }
   | { kind: 'saved' }
   /** The phone's Library tab, drawn by the phone shell; the desktop never goes there. */
   | { kind: 'library' }

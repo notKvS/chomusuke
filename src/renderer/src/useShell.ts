@@ -73,10 +73,7 @@ export function useShell(setToast: (message: string | null) => void, createAudio
     hashFor(song.album.id) === player.state.album.infoHash
 
   const goHome = useCallback(() => goTo({ kind: 'home' }), [goTo])
-  const goSettings = useCallback(
-    (section: SettingsSection = 'appearance') => goTo({ kind: 'settings', section }),
-    [goTo]
-  )
+  const goSettings = useCallback((section?: SettingsSection) => goTo({ kind: 'settings', section }), [goTo])
   const goPlugins = useCallback(() => goSettings('plugins'), [goSettings])
   const goCharts = useCallback(() => goSettings('charts'), [goSettings])
 

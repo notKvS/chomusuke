@@ -1,19 +1,25 @@
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
-import { type Appearance, DEFAULT_APPEARANCE } from './appearance.ts'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import { type Appearance, DEFAULT_APPEARANCE, withPoster } from './appearance.ts'
 import { applyTheme, loadAppearance, loadBackgroundImage, saveAppearance, saveBackgroundImage } from './dom.ts'
+import { usePosterPalette } from './usePosterPalette.ts'
 
-/** Live appearance settings: applied to the DOM on every change and remembered across launches. */
-export function useAppearance() {
+/**
+ * Live appearance settings: applied to the DOM on every change and remembered across launches. `coverUrl` is the
+ * cover of what's playing, for the Album Cover theme; `shown` is the look on screen, `appearance` what's saved.
+ */
+export function useAppearance(coverUrl?: string) {
   const [appearance, setAppearance] = useState<Appearance>(loadAppearance)
   const [image, setImageState] = useState<string | null>(loadBackgroundImage)
+  const poster = usePosterPalette(coverUrl, appearance.followPoster)
+  const shown = useMemo(() => withPoster(appearance, poster), [appearance, poster])
 
   useLayoutEffect(() => {
-    const theme = applyTheme(appearance, image)
+    const theme = applyTheme(shown, image)
     void window.chomusuke.setWindowAppearance({
-      zoom: appearance.uiScale / 100,
+      zoom: shown.uiScale / 100,
       titleBarColor: theme.titleBar.color
     })
-  }, [appearance, image])
+  }, [shown, image])
 
   useEffect(() => saveAppearance(appearance), [appearance])
 
@@ -27,7 +33,7 @@ export function useAppearance() {
     return saveBackgroundImage(next)
   }, [])
 
-  return { appearance, update, replace, reset, image, setImage }
+  return { appearance, shown, update, replace, reset, image, setImage }
 }
 
 export type AppearanceControls = ReturnType<typeof useAppearance>

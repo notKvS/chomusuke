@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Album, LoadResult, SearchAlbum } from '../../shared/types'
+import type { Album, LoadResult, RecentAlbum, SearchAlbum } from '../../shared/types'
 import { ellipsize } from './format'
 import type { Overlay } from './navigation'
 import { isSingleSong, isSong } from './songs'
@@ -16,9 +16,14 @@ export function useLoadedAlbums() {
     albumsRef.current = albums
   }, [albums])
 
-  /** Adds an album to the list (no-op if it's already there). */
+  /** Adds an album to the list (no-op if it's already there), and to the "Listen again" kept across restarts. */
   const addAlbum = useCallback((album: Album) => {
     setAlbums(prev => (prev.some(a => a.infoHash === album.infoHash) ? prev : [album, ...prev]))
+    const first = album.tracks[0]
+    if (first) {
+      const info = { title: album.title, artist: album.artist, coverUrl: album.coverUrl, single: isSingleSong(album) }
+      void window.chomusuke.rememberAlbum(album.infoHash, first.key, info).catch(() => {})
+    }
   }, [])
 
   /** The loaded album with this info hash; reads the latest list, so callbacks using it needn't change with it. */
@@ -223,6 +228,32 @@ export function useAlbumLoader({
     [findAlbum, playTrack, showAlbum]
   )
 
+  /** A "Listen again" album from an earlier run: reopened from where it was saved; a single song just plays. */
+  const openRecent = useCallback(
+    (recent: RecentAlbum, autoplay: boolean) => {
+      if (findAlbum(recent.song.infoHash)) return openLoadedAlbum(recent.song.infoHash, autoplay)
+      const withArt = (album: Album) => ({ ...album, coverUrl: recent.coverUrl ?? album.coverUrl })
+      if (!recent.single) {
+        void runLoad(
+          () => window.chomusuke.openSong(recent.song),
+          { title: recent.title, artist: recent.artist, artwork: recent.coverUrl },
+          album => showAlbum(withArt(album), autoplay),
+          () => openRecent(recent, autoplay)
+        )
+        return
+      }
+      const request = ++playRequest.current
+      setToast(`Loading “${ellipsize(recent.title, 28)}”…`)
+      void window.chomusuke.openSong(recent.song).then(result => {
+        if (request !== playRequest.current) return
+        if (!result.ok) return setToast(result.error)
+        setToast(result.notice ?? null)
+        playTrack(withArt(result.album), result.startKey ?? recent.song.key)
+      })
+    },
+    [findAlbum, openLoadedAlbum, runLoad, showAlbum, playTrack, setToast]
+  )
+
   /** The info hash of the album loaded from a link or search result, if it has been. */
   const hashFor = useCallback((source: string) => sourceToHash.current.get(source), [])
 
@@ -234,6 +265,7 @@ export function useAlbumLoader({
     openLibraryAlbum,
     openAlbum,
     openLoadedAlbum,
+    openRecent,
     hashFor
   }
 }

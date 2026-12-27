@@ -36,3 +36,7 @@ test('the search page and its results belong to the Search tab', () => {
   assert.equal(tabOf({ kind: 'search', query: '' }), 'search')
   assert.equal(tabOf({ kind: 'search', query: 'x' }), 'search')
 })
+
+test('the settings list belongs to the Settings tab', () => {
+  assert.equal(tabOf({ kind: 'settings' }), 'settings')
+})

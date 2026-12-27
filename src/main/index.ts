@@ -12,6 +12,7 @@ import { CoverFinder } from '../core/providers/covers.ts'
 import { ProviderRegistry } from '../core/providers/registry.ts'
 import { ProviderSettingsStore, type SecretBox } from '../core/providers/settings.ts'
 import { RatingsStore } from '../core/ratings.ts'
+import { RecentAlbums } from '../core/recent.ts'
 import { createSimilarSongs } from '../core/similar.ts'
 import { handleCrash, watchForCrashes } from './crash.ts'
 import { isCrash } from './crash-info.ts'
@@ -74,6 +75,7 @@ const library = new SeedLibrary(path.join(app.getPath('userData'), 'library'))
 const ratings = new RatingsStore(path.join(app.getPath('userData'), 'ratings.json'))
 const playlists = new PlaylistStore(path.join(app.getPath('userData'), 'playlists.json'))
 const history = new PlayHistory(path.join(app.getPath('userData'), 'history.json'))
+const recent = new RecentAlbums(path.join(app.getPath('userData'), 'recent.json'))
 const artistInfo = createArtistLookup()
 const similarSongs = createSimilarSongs()
 // Covers for chart entries and for the Discord status.
@@ -220,6 +222,7 @@ function registerIpc(
     ratings,
     playlists,
     history,
+    recent,
     artistInfo,
     similarSongs,
     rebuildProviders,
@@ -326,6 +329,7 @@ app.whenReady().then(async () => {
   await ratings.load()
   await playlists.load()
   await history.load()
+  await recent.load()
   await library.purge().catch(err => log.warn('library: purging removed albums failed:', err))
   log.info(
     `library: ${library.list().length} kept, ${library.listStreamed().length} streamed; sharing`,

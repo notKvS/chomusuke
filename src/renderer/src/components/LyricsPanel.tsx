@@ -1,7 +1,6 @@
-import { type CSSProperties, useEffect, useRef } from 'react'
+import { useEffect, useRef } from 'react'
+import { lineDistance } from '../lyrics-lines'
 import { usePlaybackTime } from '../playbackTime'
-import type { Appearance } from '../theme/appearance'
-import { useCoverTint } from '../useCoverTint'
 import { activeLine, useLyrics } from '../useLyrics'
 import type { Player } from '../usePlayer'
 import './LyricsPanel.css'
@@ -9,12 +8,11 @@ import './LyricsPanel.css'
 /**
  * The words of the song that's playing, in a panel on the right side of the app (the mic button in the player bar
  * opens and closes it). Synced lyrics follow the song: the line being sung is lit and kept in the middle. Plain
- * lyrics just scroll. Its background takes its colours from the album cover; without one it keeps the theme's.
+ * lyrics just scroll. It wears the app's theme; inside Now Playing it sits on the cover's colours instead.
  */
-export function LyricsPanel({ player, open, mode }: { player: Player; open: boolean; mode: Appearance['mode'] }) {
+export function LyricsPanel({ player, open }: { player: Player; open: boolean }) {
   const { track, state } = player
   const [lyrics, retry] = useLyrics(track, state.album, open)
-  const tint = useCoverTint(state.album?.coverUrl, mode, open)
   const body = useRef<HTMLDivElement>(null)
   const { currentTime } = usePlaybackTime(player.time)
   const active = lyrics.status === 'ready' && lyrics.lyrics ? activeLine(lyrics.lyrics, currentTime) : -1
@@ -38,11 +36,7 @@ export function LyricsPanel({ player, open, mode }: { player: Player; open: bool
   if (!open || !track) return null
   const artist = track.artist ?? state.album?.artist
   return (
-    <aside
-      className={`lyrics ${tint ? 'has-tint' : ''}`}
-      aria-label="Lyrics"
-      style={tint ? ({ '--lyrics-from': tint.from, '--lyrics-to': tint.to } as CSSProperties) : undefined}
-    >
+    <aside className="lyrics" aria-label="Lyrics">
       <header className="lyrics__head">
         <div className="lyrics__title">
           <h2>{track.title}</h2>
@@ -72,6 +66,7 @@ export function LyricsPanel({ player, open, mode }: { player: Player; open: bool
                 key={index}
                 className={`lyrics__line ${index === active ? 'is-active' : ''}`}
                 data-active={index === active}
+                data-distance={lineDistance(index, active)}
               >
                 {line.text || ' '}
               </li>

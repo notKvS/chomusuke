@@ -54,3 +54,16 @@ export function paletteFromPixels(
     accent2: hexFromArgb(Hct.from(hue2, Math.max(chroma2, 40), dark ? 66 : 56).toInt())
   }
 }
+
+/**
+ * Accents for the Album Cover theme. Backgrounds take their hue from the secondary accent, so both come from the
+ * cover's main colour: the app then wears the colour the Now Playing screen shows, not a minor one from the cover.
+ */
+export function posterPaletteFromPixels(rgba: Uint8ClampedArray): { accent: string; accent2: string } | null {
+  const [main] = standoutColours(rgba)
+  if (!main) return null
+  return {
+    accent: hexFromArgb(Hct.from(main.hue, Math.max(main.chroma, 48), 72).toInt()),
+    accent2: hexFromArgb(Hct.from(main.hue, Math.max(main.chroma, 40), 62).toInt())
+  }
+}

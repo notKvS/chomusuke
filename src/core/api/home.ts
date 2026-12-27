@@ -4,6 +4,7 @@ import { MBID } from '../genres.ts'
 import { leadArtist, sanitizePlay } from '../history.ts'
 import { ARTIST_SHELVES, planHome } from '../home.ts'
 import { pickSongs, type SimilarSong } from '../similar.ts'
+import { isInfoHash, isRecord } from '../song-ref.ts'
 import type { CoreApi, CoreApiDeps } from './deps.ts'
 
 const GENRES_TIMEOUT_MS = 5000
@@ -15,12 +16,22 @@ const SIMILAR_SHELF_SIZE = 12
 const RADIO_CANDIDATES = 4
 
 export function createHomeApi(
-  deps: Pick<CoreApiDeps, 'history' | 'ratings' | 'registry' | 'artistInfo' | 'similarSongs'>
+  deps: Pick<
+    CoreApiDeps,
+    'history' | 'recent' | 'torrents' | 'httpSource' | 'ratings' | 'registry' | 'artistInfo' | 'similarSongs'
+  >
 ): Pick<
   CoreApi,
-  'recordPlay' | 'getHistorySize' | 'clearHistory' | 'getHomeShelves' | 'getSimilarSongs' | 'getRadioSongs'
+  | 'recordPlay'
+  | 'getHistorySize'
+  | 'clearHistory'
+  | 'getRecentAlbums'
+  | 'rememberAlbum'
+  | 'getHomeShelves'
+  | 'getSimilarSongs'
+  | 'getRadioSongs'
 > {
-  const { history, ratings, registry, artistInfo, similarSongs } = deps
+  const { history, recent, torrents, ratings, registry, artistInfo, similarSongs } = deps
 
   /** Songs not worth suggesting: ones played lately, and rated ones (liked: you know it; disliked: you don't want it). */
   const knownSongs = (): Set<string> => {
@@ -52,7 +63,18 @@ export function createHomeApi(
     getHistorySize: async (): Promise<number> => history.size,
 
     clearHistory: async (): Promise<void> => {
-      await history.clear()
+      await Promise.all([history.clear(), recent.clear()])
+    },
+
+    getRecentAlbums: async () => recent.list(),
+
+    rememberAlbum: async (infoHash: unknown, key: unknown, info: unknown) => {
+      // How to reopen it comes from the loaded torrent or plugin, not from the UI.
+      const song =
+        isInfoHash(infoHash) && typeof key === 'string'
+          ? (torrents.songInfo(infoHash, key) ?? deps.httpSource?.songInfo(infoHash, key))
+          : undefined
+      if (song && isRecord(info)) await recent.remember({ ...info, song })
     },
 
     getHomeShelves: async (): Promise<HomeShelf[]> => {

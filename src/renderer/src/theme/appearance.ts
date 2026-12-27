@@ -67,6 +67,8 @@ export interface Appearance {
   mascotMotion: boolean
   splash: boolean
   seekThumb: (typeof SEEK_THUMBS)[number]
+  /** The colours come from the cover of what's playing (see {@link withPoster}). */
+  followPoster: boolean
 }
 
 /** Night Violet, the first default. The presets are built on it so they keep their look whatever the default is. */
@@ -92,7 +94,8 @@ const PRESET_BASE: Appearance = {
   particleCount: 12,
   mascotMotion: true,
   splash: true,
-  seekThumb: 'gojo'
+  seekThumb: 'gojo',
+  followPoster: false
 }
 
 export interface Preset {
@@ -232,6 +235,20 @@ export const PRESETS: Preset[] = [
     }
   },
   {
+    id: 'album-cover',
+    name: 'Album Cover',
+    blurb: 'Takes its colours from the cover that’s playing; pure black when there’s none',
+    values: {
+      mode: 'amoled',
+      tint: 0,
+      background: 'solid',
+      surface: 'solid',
+      glow: 40,
+      particles: 'off',
+      followPoster: true
+    }
+  },
+  {
     id: 'amoled-black',
     name: 'AMOLED Black',
     blurb: 'Pure black for OLED screens, with a pink spark',
@@ -302,8 +319,20 @@ export function sanitizeAppearance(raw: unknown): Appearance {
     particleCount: number(v.particleCount ?? v.petals, 4, 40, d.particleCount),
     mascotMotion: bool(v.mascotMotion, d.mascotMotion),
     splash: bool(v.splash, d.splash),
-    seekThumb: pick(SEEK_THUMBS, v.seekThumb, d.seekThumb)
+    seekThumb: pick(SEEK_THUMBS, v.seekThumb, d.seekThumb),
+    followPoster: bool(v.followPoster, d.followPoster)
   }
+}
+
+/** How much the cover's second colour tints backgrounds and panels while the theme follows it. */
+const POSTER_TINT = 55
+
+/**
+ * The look actually shown: with `followPoster` and a cover that has colour, a dark theme in the cover's colours;
+ * otherwise the saved settings (the Album Cover theme saves AMOLED black, its look with nothing playing).
+ */
+export function withPoster(a: Appearance, poster: { accent: string; accent2: string } | null): Appearance {
+  return a.followPoster && poster ? { ...a, ...poster, mode: 'dark', tint: POSTER_TINT } : a
 }
 
 const randomOf = <T>(items: readonly T[]): T => items[Math.floor(Math.random() * items.length)]

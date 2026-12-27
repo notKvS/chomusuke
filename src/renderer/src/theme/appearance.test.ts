@@ -7,7 +7,8 @@ import {
   PRESETS,
   presetAppearance,
   randomAppearance,
-  sanitizeAppearance
+  sanitizeAppearance,
+  withPoster
 } from './appearance.ts'
 import { contrast, hexToRgb, hslToRgb, onColor, rgbToHex, rgbToHsl } from './color.ts'
 
@@ -118,4 +119,18 @@ test('presets are valid and recognised', () => {
     const random = randomAppearance()
     assert.deepEqual(sanitizeAppearance(random), random)
   }
+})
+
+test('the Album Cover theme takes the cover’s colours, and is AMOLED black without one', () => {
+  const albumCover = presetAppearance(PRESETS.find(p => p.id === 'album-cover') ?? PRESETS[0])
+  assert.equal(albumCover.followPoster, true)
+  assert.equal(matchingPreset(albumCover)?.id, 'album-cover')
+  const poster = { accent: '#ff0000', accent2: '#00ff00' }
+  const shown = withPoster(albumCover, poster)
+  assert.equal(shown.accent, '#ff0000')
+  assert.equal(shown.accent2, '#00ff00')
+  assert.equal(shown.mode, 'dark')
+  assert.equal(withPoster(albumCover, null).mode, 'amoled')
+  assert.equal(withPoster(DEFAULT_APPEARANCE, poster), DEFAULT_APPEARANCE)
+  assert.equal(sanitizeAppearance({ followPoster: 'yes' }).followPoster, false)
 })

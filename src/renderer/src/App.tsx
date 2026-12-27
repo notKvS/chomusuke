@@ -4,6 +4,7 @@ import { Icon } from './components/Icon'
 import { LyricsPanel } from './components/LyricsPanel'
 import { Particles } from './components/mascot/Particles'
 import { Splash } from './components/mascot/Splash'
+import { NowPlaying } from './components/NowPlaying'
 import { PlayerBar } from './components/PlayerBar'
 import { Sidebar } from './components/Sidebar'
 import { TopBar } from './components/TopBar'
@@ -19,17 +20,19 @@ import { useToast } from './useToast'
 export function App() {
   const [toast, setToast] = useToast()
   const [lyricsOpen, setLyricsOpen] = useState(false)
+  const [nowPlayingOpen, setNowPlayingOpen] = useState(false)
   const [sidebarCollapsed, toggleSidebar] = useSidebarCollapsed()
-  const looks = useAppearance()
+  const shell = useShell(setToast)
+  const looks = useAppearance(shell.player.state.album?.coverUrl)
   // Decided once at launch: turning the setting on later shouldn't replay the splash.
   const [showSplash] = useState(looks.appearance.splash)
-  const shell = useShell(setToast)
   const { ratings, playlists, player, nav, loaded, queue, loader, searches, runSearch, goHome, goSettings } = shell
   const { toggle } = player
   const { view, goTo } = nav
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setNowPlayingOpen(false)
       const target = e.target as HTMLElement
       if (e.code !== 'Space' || target.closest('input, button, textarea')) return
       e.preventDefault()
@@ -98,6 +101,7 @@ export function App() {
             looks={looks}
             onOpenAlbum={loader.openLoadedAlbum}
             onOpenSearchAlbum={loader.openSearchAlbum}
+            onOpenRecent={loader.openRecent}
             onOpenLibraryAlbum={loader.openLibraryAlbum}
             onPlaySong={shell.playSong}
             isSongPlaying={shell.isSongPlaying}
@@ -119,8 +123,27 @@ export function App() {
           queue={queue.queue ? { label: queue.queue.label, ...queueEdges(queue.queue) } : undefined}
           lyricsOpen={lyricsOpen}
           onToggleLyrics={() => setLyricsOpen(open => !open)}
+          onExpand={() => setNowPlayingOpen(true)}
         />
-        <LyricsPanel player={player} open={lyricsOpen} mode={looks.appearance.mode} />
+        <LyricsPanel player={player} open={lyricsOpen} />
+        {nowPlayingOpen && player.track && (
+          <NowPlaying
+            wide
+            player={player}
+            ratings={ratings}
+            playlists={playlists}
+            mode={looks.shown.mode}
+            seekThumb={looks.appearance.seekThumb}
+            queue={queue.queue ? queueEdges(queue.queue) : undefined}
+            onOpenAlbum={() => {
+              setNowPlayingOpen(false)
+              if (playingHash) loader.openAlbum(playingHash)
+            }}
+            lyricsOpen={lyricsOpen}
+            onToggleLyrics={() => setLyricsOpen(open => !open)}
+            onClose={() => setNowPlayingOpen(false)}
+          />
+        )}
         {toast && (
           <div className="toast" role="status">
             <span>{toast}</span>

@@ -66,3 +66,8 @@ test('sidebarKey names the entry to highlight', () => {
   assert.equal(sidebarKey({ kind: 'loading' }), '')
   assert.equal(sidebarKey({ kind: 'error', message: 'nope' }), '')
 })
+
+test("the phone's settings list is its own page, apart from each section", () => {
+  assert.ok(samePage({ kind: 'settings' }, { kind: 'settings' }))
+  assert.ok(!samePage({ kind: 'settings' }, { kind: 'settings', section: 'appearance' }))
+})

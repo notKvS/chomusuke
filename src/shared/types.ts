@@ -182,6 +182,15 @@ export interface SongRef {
 }
 
 /** A liked (1) or disliked (-1) song. */
+/** An album (or one streamed song) opened before, for Home's "Listen again"; it reopens from `song`. */
+export interface RecentAlbum {
+  song: SongRef
+  title: string
+  artist?: string
+  coverUrl?: string
+  single: boolean
+}
+
 export interface RatedSong extends SongRef {
   rating: 1 | -1
   ratedAt: string
@@ -460,7 +469,16 @@ export interface ChomusukeApi {
   /** Remembers that a song was played (once it has been listened to for a while). */
   recordPlay(song: PlayedSong): Promise<void>
   getHistorySize(): Promise<number>
+  /** Forgets the plays and the albums opened lately. */
   clearHistory(): Promise<void>
+  /** The albums opened lately, newest first (Home's "Listen again"). */
+  getRecentAlbums(): Promise<RecentAlbum[]>
+  /** Remembers an opened album, by one of its loaded tracks, so it can be reopened after a restart. */
+  rememberAlbum(
+    infoHash: string,
+    key: string,
+    info: { title: string; artist?: string; coverUrl?: string; single: boolean }
+  ): Promise<void>
   /** The rows Home shows for what you listen to; with nothing played yet, a popular chart. */
   getHomeShelves(): Promise<HomeShelf[]>
   /** Songs you don't know yet by artists like this one (MusicBrainz id); opened with openResult(). */

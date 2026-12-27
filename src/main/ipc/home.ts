@@ -18,6 +18,16 @@ export function register(deps: IpcDeps): void {
     return api.clearHistory()
   })
 
+  handle('recent:list', event => {
+    assertTrustedSender(event)
+    return api.getRecentAlbums()
+  })
+
+  handle('recent:remember', (event, infoHash, key, info) => {
+    assertTrustedSender(event)
+    return api.rememberAlbum(infoHash, key, info)
+  })
+
   handle('home:shelves', event => {
     assertTrustedSender(event)
     return api.getHomeShelves()

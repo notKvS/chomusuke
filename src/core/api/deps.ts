@@ -6,6 +6,7 @@ import type { ProviderRegistry } from '../providers/registry.ts'
 import type { ProviderSettingsStore } from '../providers/settings.ts'
 import type { HttpPlayable, TrackAnnotation } from '../providers/types.ts'
 import type { RatingsStore } from '../ratings.ts'
+import type { RecentAlbums } from '../recent.ts'
 import type { SimilarSongs } from '../similar.ts'
 
 export interface SongInfo {
@@ -38,6 +39,7 @@ export interface CoreApiDeps {
   ratings: RatingsStore
   playlists: PlaylistStore
   history: PlayHistory
+  recent: RecentAlbums
   artistInfo: ArtistLookup
   similarSongs: SimilarSongs
   /** Builds the providers from the enabled settings (plugins need the desktop runtime). */
@@ -62,6 +64,8 @@ export type CoreApi = Pick<
   | 'recordPlay'
   | 'getHistorySize'
   | 'clearHistory'
+  | 'getRecentAlbums'
+  | 'rememberAlbum'
   | 'getHomeShelves'
   | 'getSimilarSongs'
   | 'getRadioSongs'

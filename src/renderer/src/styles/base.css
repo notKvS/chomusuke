@@ -465,8 +465,15 @@
 
   .setting--row {
     flex-direction: row;
+    flex-wrap: wrap;
+    align-content: flex-start;
     align-items: center;
     justify-content: space-between;
+  }
+
+  /* The hint goes under the label and switch, not squeezed between them. */
+  .setting--row .setting__hint {
+    flex-basis: 100%;
   }
 
   .segmented {

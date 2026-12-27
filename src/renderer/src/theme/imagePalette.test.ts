@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { hexToRgb, rgbToHsl } from './color.ts'
-import { paletteFromPixels, panelColoursFromPixels } from './imagePalette.ts'
+import { paletteFromPixels, panelColoursFromPixels, posterPaletteFromPixels } from './imagePalette.ts'
 
 /** RGBA bytes: `count` opaque pixels of each colour. */
 function pixels(...parts: Array<[rgb: [number, number, number], count: number]>): Uint8ClampedArray {
@@ -59,4 +59,14 @@ test('panel colours follow the picture: deep in dark modes, pale in light mode, 
   const single = panelColoursFromPixels(pixels([[200, 30, 40], 1000]), 'dark')
   assert.ok(single)
   assert.notEqual(single.from, single.to)
+})
+
+test('the Album Cover theme takes both accents from the cover’s main colour', () => {
+  const palette = posterPaletteFromPixels(pixels([[200, 30, 40], 700], [[120, 40, 200], 300]))
+  assert.ok(palette)
+  for (const accent of [palette.accent, palette.accent2]) {
+    const h = hue(accent)
+    assert.ok(h < 25 || h > 335, `${accent} should be reddish, not the minor purple`)
+  }
+  assert.equal(posterPaletteFromPixels(pixels([[0, 0, 0], 500], [[255, 255, 255], 300])), null)
 })
