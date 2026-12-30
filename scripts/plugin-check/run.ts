@@ -17,12 +17,16 @@ export const QUERIES: Record<string, string> = {
   soundcloud: 'daft punk',
   audius: 'daft punk',
   jiosaavn: 'daft punk',
+  hearthis: 'ambient',
+  'wikimedia-audio': 'bach',
+  khinsider: 'zelda',
   'live-music-archive': 'grateful dead',
   'free-music-archive': 'jazz',
   'great-78': 'bing crosby',
   'public-domain-classical': 'chopin',
   jamendo: 'rock',
-  netlabels: 'ambient'
+  netlabels: 'ambient',
+  'national-jukebox': 'caruso'
 }
 
 export type StepResult = { plugin: string; step: string; kind: 'ok' | 'fail' | 'warn'; detail: string; ms: number }

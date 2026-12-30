@@ -29,10 +29,14 @@ test('checks only chart, stream and archive plugins', () => {
       'netlabels',
       'great-78',
       'public-domain-classical',
+      'national-jukebox',
       'audius',
       'soundcloud',
       'jiosaavn',
-      'youtube-music'
+      'youtube-music',
+      'hearthis',
+      'wikimedia-audio',
+      'khinsider'
     ].sort()
   )
 })
@@ -54,7 +58,7 @@ test('never loads a torrent-site plugin', async () => {
       return []
     }
   })
-  assert.equal(loaded.length, 14)
+  assert.equal(loaded.length, 18)
   assert.deepEqual(loaded, checked)
   const torrentSites = manifests.filter(m => !checkedPlugins(manifests).includes(m))
   assert.ok(torrentSites.some(m => m.id === 'the-pirate-bay'))

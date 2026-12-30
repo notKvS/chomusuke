@@ -294,6 +294,24 @@
   },
   {
     "manifestVersion": 1,
+    "id": "national-jukebox",
+    "name": "National Jukebox",
+    "description": "Early 78 rpm records from about 1900 to 1925, digitised by the Library of Congress.",
+    "version": "1.0.0",
+    "type": "torrent",
+    "code": "national-jukebox.js",
+    "hosts": ["archive.org", "*.archive.org"],
+    "layout": "cards",
+    "categories": [
+      { "id": "week", "name": "Trending this week" },
+      { "id": "popular", "name": "Popular songs" },
+      { "id": "ragtime", "name": "Ragtime & jazz" },
+      { "id": "opera", "name": "Opera & classical" },
+      { "id": "comedy", "name": "Comedy" }
+    ]
+  },
+  {
+    "manifestVersion": 1,
     "id": "the-pirate-bay",
     "name": "The Pirate Bay",
     "description": "Template, off by default: enable it in Plugins and press Test. Music and FLAC from The Pirate Bay via its apibay.org JSON API, with its top-100 charts in Explore.",
@@ -676,6 +694,40 @@
     "type": "stream",
     "code": "youtube-music.js",
     "hosts": ["music.youtube.com", "www.youtube.com", "*.googlevideo.com"],
+    "layout": "cards"
+  },
+  {
+    "manifestVersion": 1,
+    "id": "hearthis",
+    "name": "HearThis.at",
+    "description": "DJ mixes, live sets and tracks from independent artists on HearThis.at, played straight from the service.",
+    "version": "1.0.0",
+    "type": "stream",
+    "code": "hearthis.js",
+    "hosts": ["api-v2.hearthis.at", "hearthis.app"],
+    "layout": "cards",
+    "categories": [{ "id": "popular", "name": "Popular" }, { "id": "new", "name": "New" }]
+  },
+  {
+    "manifestVersion": 1,
+    "id": "wikimedia-audio",
+    "name": "Wikimedia Commons",
+    "description": "Freely licensed and public-domain recordings from Wikimedia Commons, played straight from Wikimedia.",
+    "version": "1.0.0",
+    "type": "stream",
+    "code": "wikimedia-audio.js",
+    "hosts": ["commons.wikimedia.org", "upload.wikimedia.org"],
+    "layout": "cards"
+  },
+  {
+    "manifestVersion": 1,
+    "id": "khinsider",
+    "name": "KHInsider",
+    "description": "Video game and anime soundtracks from KHInsider, in FLAC when there is one. Goes through a community front end, so it can stop working when that does.",
+    "version": "1.0.0",
+    "type": "stream",
+    "code": "khinsider.js",
+    "hosts": ["khinsider.squid.wtf", "vgmtreasurechest.com", "*.vgmtreasurechest.com"],
     "layout": "cards"
   }
 ]

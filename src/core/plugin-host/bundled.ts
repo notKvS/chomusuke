@@ -14,12 +14,15 @@ import btEtree from '../../../plugins/dist/bt-etree.js?raw'
 import freeMusicArchive from '../../../plugins/dist/free-music-archive.js?raw'
 import glotorrents from '../../../plugins/dist/glotorrents.js?raw'
 import great78 from '../../../plugins/dist/great-78.js?raw'
+import hearthis from '../../../plugins/dist/hearthis.js?raw'
 import jamendo from '../../../plugins/dist/jamendo.js?raw'
 import jiosaavn from '../../../plugins/dist/jiosaavn.js?raw'
+import khinsider from '../../../plugins/dist/khinsider.js?raw'
 import knaben from '../../../plugins/dist/knaben.js?raw'
 import limetorrents from '../../../plugins/dist/limetorrents.js?raw'
 import listenbrainzCharts from '../../../plugins/dist/listenbrainz-charts.js?raw'
 import liveMusicArchive from '../../../plugins/dist/live-music-archive.js?raw'
+import nationalJukebox from '../../../plugins/dist/national-jukebox.js?raw'
 import netlabels from '../../../plugins/dist/netlabels.js?raw'
 import nyaa from '../../../plugins/dist/nyaa.js?raw'
 import publicDomainClassical from '../../../plugins/dist/public-domain-classical.js?raw'
@@ -32,6 +35,7 @@ import thePirateBay from '../../../plugins/dist/the-pirate-bay.js?raw'
 import torrentdownload from '../../../plugins/dist/torrentdownload.js?raw'
 import torrentdownloads from '../../../plugins/dist/torrentdownloads.js?raw'
 import torrentgalaxy from '../../../plugins/dist/torrentgalaxy.js?raw'
+import wikimediaAudio from '../../../plugins/dist/wikimedia-audio.js?raw'
 import youtubeMusic from '../../../plugins/dist/youtube-music.js?raw'
 import youtubeMusicCharts from '../../../plugins/dist/youtube-music-charts.js?raw'
 import repository from '../../../plugins/index.json?raw'
@@ -49,12 +53,15 @@ const CODE: Record<string, string> = {
   'free-music-archive.js': freeMusicArchive,
   'glotorrents.js': glotorrents,
   'great-78.js': great78,
+  'hearthis.js': hearthis,
   'jamendo.js': jamendo,
   'jiosaavn.js': jiosaavn,
+  'khinsider.js': khinsider,
   'knaben.js': knaben,
   'limetorrents.js': limetorrents,
   'listenbrainz-charts.js': listenbrainzCharts,
   'live-music-archive.js': liveMusicArchive,
+  'national-jukebox.js': nationalJukebox,
   'netlabels.js': netlabels,
   'nyaa.js': nyaa,
   'public-domain-classical.js': publicDomainClassical,
@@ -67,6 +74,7 @@ const CODE: Record<string, string> = {
   'torrentdownload.js': torrentdownload,
   'torrentdownloads.js': torrentdownloads,
   'torrentgalaxy.js': torrentgalaxy,
+  'wikimedia-audio.js': wikimediaAudio,
   'youtube-music-charts.js': youtubeMusicCharts,
   'youtube-music.js': youtubeMusic
 }
