@@ -42,7 +42,7 @@ const MIN_TITLE_COVERAGE = 0.75
 
 /** Match confidence (0–1) tiers: a release from a higher tier always wins, whatever its peers. */
 export const SURE_MATCH = 0.97
-const CLOSE_MATCH = 0.85
+export const CLOSE_MATCH = 0.85
 const MIN_MATCH = 0.7
 /** A song inside an album named in the chart, or in the artist's discography: the song still has to be found in it. */
 const IN_ALBUM = 0.9

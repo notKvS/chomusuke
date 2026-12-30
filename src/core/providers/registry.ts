@@ -3,7 +3,15 @@ import type { ExploreOverview, ProviderSection, SearchAlbum, SearchResults, Sear
 import { sha256Hex } from '../hash.ts'
 import { logger } from '../log.ts'
 import { SourceError } from '../source.ts'
-import { type ChartWanted, chartQueries, chartRef, rankReleases, SURE_MATCH, wantedFromRef } from './chart-match.ts'
+import {
+  type ChartWanted,
+  CLOSE_MATCH,
+  chartQueries,
+  chartRef,
+  rankReleases,
+  SURE_MATCH,
+  wantedFromRef
+} from './chart-match.ts'
 import { TorznabError } from './torznab.ts'
 import type { MusicProvider, Playable, ProviderAlbum, ProviderResults } from './types.ts'
 
@@ -15,6 +23,8 @@ const MAX_REMEMBERED_RESULTS = 5000
 const RESULT_ID = /^[a-z0-9-]{1,40}:[a-f0-9]{24}$/
 /** Best-ranked releases tried, in order, when opening a chart entry (one may fail to download). */
 const CHART_ATTEMPTS = 3
+/** How long a chart entry with only a close match waits for a sure one before playing the close one. */
+const CLOSE_MATCH_WAIT_MS = 3000
 /** How long a chart page is kept, so reopening Explore or switching back to a category doesn't fetch it again. */
 const BROWSE_CACHE_MS = 10 * 60_000
 const MAX_BROWSE_CACHE = 200
@@ -70,54 +80,75 @@ export class ProviderRegistry {
     return this.providers.length
   }
 
-  async search(query: string, signal: AbortSignal): Promise<SearchResults> {
+  /**
+   * Searches every provider at once. `onProgress` gets the results so far each time a provider answers (the others'
+   * sections are `pending`), so fast providers show without waiting for the slowest one.
+   */
+  async search(
+    query: string,
+    signal: AbortSignal,
+    onProgress?: (results: SearchResults) => void
+  ): Promise<SearchResults> {
     const providers = this.torrentProviders()
     log.info(`“${query}” on ${providers.map(p => p.id).join(', ') || 'no providers'}`)
-    const settled = await Promise.allSettled(
-      providers.map(provider =>
-        timed(`search ${provider.id}`, () =>
-          provider.search(query, AbortSignal.any([signal, AbortSignal.timeout(PROVIDER_TIMEOUT_MS)]))
-        )
-      )
+    const sections: ProviderSection[] = providers.map(provider => ({
+      id: provider.id,
+      name: provider.name,
+      layout: provider.layout,
+      albums: [],
+      pending: true
+    }))
+    // Songs stay in the providers' order whatever order they answer in.
+    const songsOf: SearchSong[][] = providers.map(() => [])
+    const snapshot = (): SearchResults => ({
+      query,
+      songs: songsOf.flat(),
+      sections: sections.map(section => ({ ...section }))
+    })
+
+    await Promise.all(
+      providers.map(async (provider, index) => {
+        const section: ProviderSection = { id: provider.id, name: provider.name, layout: provider.layout, albums: [] }
+        try {
+          const found = await timed(`search ${provider.id}`, () =>
+            provider.search(query, AbortSignal.any([signal, AbortSignal.timeout(PROVIDER_TIMEOUT_MS)]))
+          )
+          if (found.albums.length === 0 && found.songs.length === 0) {
+            log.warn(`${provider.name} (${provider.id}) returned no results for “${query}”`)
+          }
+          section.albums = found.albums.map(album => this.remember(provider, album))
+          if (found.hasMore) section.hasMore = true
+          songsOf[index] = found.songs.map(song => {
+            const album = this.remember(provider, song.album)
+            return {
+              id: `${album.id}/${song.key}`,
+              key: song.key,
+              title: song.title,
+              artist: song.artist,
+              duration: song.duration,
+              album
+            }
+          })
+        } catch (err) {
+          section.error = userMessage(err, provider.name)
+          if (!signal.aborted)
+            log.warn(`${provider.name} (${provider.id}) gave no results for “${query}”: ${section.error}`)
+        }
+        sections[index] = section
+        if (!signal.aborted) onProgress?.(snapshot())
+      })
     )
     if (signal.aborted) {
       log.debug(`“${query}” was replaced by a newer search`)
       throw signal.reason
     }
 
-    const songs: SearchSong[] = []
-    const sections: ProviderSection[] = []
-    settled.forEach((outcome, index) => {
-      const provider = providers[index]
-      const section: ProviderSection = { id: provider.id, name: provider.name, layout: provider.layout, albums: [] }
-      sections.push(section)
-      if (outcome.status === 'rejected') {
-        section.error = userMessage(outcome.reason, provider.name)
-        log.warn(`${provider.name} (${provider.id}) gave no results for “${query}”: ${section.error}`)
-        return
-      }
-      if (outcome.value.albums.length === 0 && outcome.value.songs.length === 0) {
-        log.warn(`${provider.name} (${provider.id}) returned no results for “${query}”`)
-      }
-      section.albums = outcome.value.albums.map(album => this.remember(provider, album))
-      if (outcome.value.hasMore) section.hasMore = true
-      for (const song of outcome.value.songs) {
-        const album = this.remember(provider, song.album)
-        songs.push({
-          id: `${album.id}/${song.key}`,
-          key: song.key,
-          title: song.title,
-          artist: song.artist,
-          duration: song.duration,
-          album
-        })
-      }
-    })
+    const results = snapshot()
     log.info(
-      `“${query}”: ${songs.length} songs;`,
+      `“${query}”: ${results.songs.length} songs;`,
       sections.map(s => `${s.id} ${s.error ? 'failed' : `${s.albums.length} albums`}`).join(', ')
     )
-    return { query, songs, sections }
+    return results
   }
 
   /** The Explore page: the enabled charts with their categories, and whether a provider is on to play them. */
@@ -269,78 +300,85 @@ export class ProviderRegistry {
     const queries = chartQueries(wanted)
     const stop = new AbortController()
     const searching = signal ? AbortSignal.any([signal, stop.signal]) : stop.signal
+    const timeout = AbortSignal.timeout(PROVIDER_TIMEOUT_MS)
     const found: Candidate[] = []
     const seen = new Set<string>()
+    // Every query on every provider at once, judged as each answers: a slow provider doesn't hold up a match
+    // another one already found.
     await new Promise<void>(resolve => {
-      let pending = queries.length
-      if (pending === 0) resolve()
+      let pending = queries.length * providers.length
+      let grace: ReturnType<typeof setTimeout> | undefined
+      const done = () => {
+        clearTimeout(grace)
+        resolve()
+      }
+      if (pending === 0) done()
       for (const query of queries) {
-        void this.searchAll(providers, query, searching)
-          .then(results => {
-            const fresh = results.filter(({ provider, album }) => {
-              const key = `${provider.id}\n${album.ref}`
-              return !seen.has(key) && Boolean(seen.add(key))
+        for (const provider of providers) {
+          void provider
+            .search(query, AbortSignal.any([searching, timeout]))
+            .then(
+              results => {
+                for (const album of [...results.albums, ...results.songs.map(song => song.album)]) {
+                  const key = `${provider.id}\n${album.ref}`
+                  if (seen.has(key)) continue
+                  seen.add(key)
+                  found.push({ provider, album })
+                }
+                const best = rankReleases(wanted, found)[0]
+                log.debug(`chart query “${query}” on ${provider.id}: best so far ${percent(best?.confidence)}`)
+                if (best && best.confidence >= SURE_MATCH) done()
+                // A close match is played unless a sure one turns up soon.
+                else if (best && best.confidence >= CLOSE_MATCH && !grace) grace = setTimeout(done, CLOSE_MATCH_WAIT_MS)
+              },
+              err => {
+                if (!searching.aborted)
+                  log.warn(`${provider.name} (${provider.id}) failed while looking for “${query}”:`, err)
+              }
+            )
+            .finally(() => {
+              pending -= 1
+              if (pending === 0) done()
             })
-            found.push(...fresh)
-            const best = rankReleases(wanted, found)[0]
-            log.debug(`chart query “${query}”: ${results.length} found, best so far ${percent(best?.confidence)}`)
-            if (best && best.confidence >= SURE_MATCH) resolve()
-          })
-          .finally(() => {
-            pending -= 1
-            if (pending === 0) resolve()
-          })
+        }
       }
     })
     stop.abort()
-    const ranked = rankReleases(wanted, found)
-    for (const { provider, album, confidence } of ranked.slice(0, CHART_ATTEMPTS)) {
+    const ranked = rankReleases(wanted, found).slice(0, CHART_ATTEMPTS)
+    // Opened all at once, so a failing best match doesn't make the next one start late; the best that opens wins.
+    const opening = new AbortController()
+    const openSignal = signal ? AbortSignal.any([signal, opening.signal]) : opening.signal
+    const attempts = ranked.map(({ provider, album, confidence }) => {
       log.info(`trying “${album.title}” from ${provider.id} (${percent(confidence)} sure)`)
-      try {
-        const playable = await provider.open(album, signal)
-        return {
-          ...playable,
-          hints:
-            wanted.kind === 'album'
-              ? { title: wanted.title, artist: wanted.artist }
-              : { title: album.title, artist: album.artist ?? wanted.artist },
-          startAt: wanted.kind === 'song' ? { title: wanted.title, artist: wanted.artist } : undefined
+      const attempt = provider.open(album, openSignal)
+      attempt.catch(() => {})
+      return attempt
+    })
+    try {
+      for (const [index, { provider, album }] of ranked.entries()) {
+        try {
+          const playable = await attempts[index]
+          return {
+            ...playable,
+            hints:
+              wanted.kind === 'album'
+                ? { title: wanted.title, artist: wanted.artist }
+                : { title: album.title, artist: album.artist ?? wanted.artist },
+            startAt: wanted.kind === 'song' ? { title: wanted.title, artist: wanted.artist } : undefined
+          }
+        } catch (err) {
+          if (signal?.aborted) throw err
+          log.warn(`opening “${album.title}” from ${provider.id} failed:`, err)
         }
-      } catch (err) {
-        if (signal?.aborted) throw err
-        log.warn(`opening “${album.title}” from ${provider.id} failed:`, err)
       }
+    } finally {
+      opening.abort()
     }
     throw new SourceError(
       ranked.length > 0
         ? `Found ${what}, but couldn’t open it. Try again later.`
         : `Couldn’t find ${what} on your plugins. Turn on more in Settings → Plugins, or search for it.`
     )
-  }
-
-  /** Every album (and every song's album) the providers find for a query; failing providers are skipped. */
-  private async searchAll(providers: MusicProvider[], query: string, signal?: AbortSignal): Promise<Candidate[]> {
-    const timeout = AbortSignal.timeout(PROVIDER_TIMEOUT_MS)
-    const settled = await Promise.allSettled(
-      providers.map(provider => provider.search(query, signal ? AbortSignal.any([signal, timeout]) : timeout))
-    )
-    const seen = new Set<string>()
-    const found: Candidate[] = []
-    settled.forEach((outcome, index) => {
-      const provider = providers[index]
-      if (outcome.status === 'rejected') {
-        if (!signal?.aborted)
-          log.warn(`${provider.name} (${provider.id}) failed while looking for “${query}”:`, outcome.reason)
-        return
-      }
-      for (const album of [...outcome.value.albums, ...outcome.value.songs.map(song => song.album)]) {
-        const key = `${provider.id}\n${album.ref}`
-        if (seen.has(key)) continue
-        seen.add(key)
-        found.push({ provider, album })
-      }
-    })
-    return found
   }
 
   private torrentProviders(): MusicProvider[] {

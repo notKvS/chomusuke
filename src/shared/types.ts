@@ -273,6 +273,8 @@ export interface ProviderSection {
   error?: string
   /** The provider has another page of results (ask with searchMore / browse with the next page number). */
   hasMore?: boolean
+  /** Search only: the provider hasn't answered yet (see `ChomusukeApi.search`'s `onProgress`). */
+  pending?: boolean
 }
 
 export interface SearchResults {
@@ -425,7 +427,11 @@ export interface ChomusukeApi {
   /** Opens the album of a remembered http song again (asks its plugin), for playing a liked song or playlist entry. */
   openSong(song: SongRef): Promise<LoadResult>
   openTorrentFile(): Promise<LoadResult | null>
-  search(query: string): Promise<SearchResponse>
+  /**
+   * Searches every enabled source. `onProgress` gets the results so far each time a source answers, with the sources
+   * still searching marked `pending`; the promise resolves with everything once all have answered.
+   */
+  search(query: string, onProgress?: (results: SearchResults) => void): Promise<SearchResponse>
   /** A search for a Home row: unlike `search`, it doesn't cancel (and isn't cancelled by) other searches. */
   searchShelf(query: string): Promise<SearchResponse>
   /** The next page of one source's albums for a search (page 2, 3…), when its section said `hasMore`. */

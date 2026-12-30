@@ -1,12 +1,25 @@
 import { contextBridge, type IpcRendererEvent, ipcRenderer } from 'electron'
-import type { ChomusukeApi, TorrentStats, UpdateState } from '../shared/types'
+import type { ChomusukeApi, SearchResults, TorrentStats, UpdateState } from '../shared/types'
+
+/** Tags each search's progress events, so a late event from an earlier search is never taken for this one's. */
+let lastSearchId = 0
 
 // The renderer only gets these narrow functions — never ipcRenderer itself.
 const api: ChomusukeApi = {
   loadSource: (source, hints) => ipcRenderer.invoke('source:load', source, hints),
   openSong: song => ipcRenderer.invoke('source:open-song', song),
   openTorrentFile: () => ipcRenderer.invoke('source:open-file'),
-  search: query => ipcRenderer.invoke('search:query', query),
+  search: (query, onProgress) => {
+    if (!onProgress) return ipcRenderer.invoke('search:query', query)
+    const id = ++lastSearchId
+    const handler = (_event: IpcRendererEvent, searchId: number, results: SearchResults) => {
+      if (searchId === id) onProgress(results)
+    }
+    ipcRenderer.on('search:progress', handler)
+    return ipcRenderer
+      .invoke('search:query', query, id)
+      .finally(() => ipcRenderer.removeListener('search:progress', handler))
+  },
   searchShelf: query => ipcRenderer.invoke('search:shelf', query),
   searchMore: (sourceId, query, page) => ipcRenderer.invoke('search:more', sourceId, query, page),
   openResult: albumId => ipcRenderer.invoke('search:open', albumId),

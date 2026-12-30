@@ -71,6 +71,60 @@ test('one failing provider does not sink the others', async () => {
   assert.equal(sections[2].albums.length, 1)
 })
 
+test('search reports each provider as it answers, in the providers’ order, with the rest pending', async () => {
+  let answerSlow: () => void = () => {}
+  const slowAnswered = new Promise<void>(resolve => {
+    answerSlow = resolve
+  })
+  const registry = new ProviderRegistry()
+  registry.setProviders([
+    fakeProvider('slow', {
+      search: async () => {
+        await slowAnswered
+        return { albums: [album('slow-album')], songs: [{ key: '01', title: 'Slow song', album: album('slow-song') }] }
+      }
+    }),
+    fakeProvider('fast')
+  ])
+  const progress: Array<{ pending: string[]; songs: string[] }> = []
+  const searching = registry.search('q', new AbortController().signal, results => {
+    progress.push({
+      pending: results.sections.filter(s => s.pending).map(s => s.id),
+      songs: results.songs.map(s => s.title)
+    })
+    if (progress.length === 1) answerSlow()
+  })
+  const results = await searching
+
+  assert.deepEqual(progress, [
+    { pending: ['slow'], songs: ['Song'] },
+    { pending: [], songs: ['Slow song', 'Song'] }
+  ])
+  assert.deepEqual(
+    results.sections.map(s => [s.id, s.pending, s.albums.length]),
+    [
+      ['slow', undefined, 1],
+      ['fast', undefined, 1]
+    ]
+  )
+})
+
+test('a replaced search reports nothing more', async () => {
+  const controller = new AbortController()
+  const registry = new ProviderRegistry()
+  registry.setProviders([
+    fakeProvider('archive', {
+      search: (_query, signal) =>
+        new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(new Error('aborted'))))
+    })
+  ])
+  let reported = 0
+  const searching = registry.search('q', controller.signal, () => reported++)
+  controller.abort()
+  await assert.rejects(searching)
+  assert.equal(reported, 0)
+})
+
 test('results from removed providers can no longer be opened', async () => {
   const registry = new ProviderRegistry()
   registry.setProviders([fakeProvider('torznab-1')])
@@ -250,9 +304,53 @@ test('findRelease takes a sure match from any query, without waiting for the oth
           : new Promise(() => {})
   })
   registry.setProviders([tracker])
-  await registry.findRelease({ kind: 'song', title: 'Abracadabra', artist: 'Lady Gaga & Bruno Mars', album: 'Mayhem' })
-  // The single beats the busier remix, and the first query, which never answers, isn't waited for.
-  assert.deepEqual(tracker.opened, ['single'])
+  const playable = await registry.findRelease({
+    kind: 'song',
+    title: 'Abracadabra',
+    artist: 'Lady Gaga & Bruno Mars',
+    album: 'Mayhem'
+  })
+  // The single beats the busier remix (opened too, as the fallback), and the first query, which never answers,
+  // isn't waited for.
+  assert.deepEqual(tracker.opened, ['single', 'remix'])
+  assert.deepEqual(playable.hints, { title: 'Lady Gaga - Abracadabra', artist: 'Lady Gaga & Bruno Mars' })
+})
+
+test('findRelease plays a sure match from one provider without waiting for a slower one', async () => {
+  const registry = new ProviderRegistry()
+  const hung = fakeProvider('hung', { search: () => new Promise(() => {}) })
+  const tracker = fakeProvider('tracker', {
+    search: async () => ({ albums: [album('flac', 'Lady Gaga - Mayhem (2025) [FLAC]')], songs: [] })
+  })
+  registry.setProviders([hung, tracker])
+  await registry.findRelease({ kind: 'album', title: 'Mayhem', artist: 'Lady Gaga' })
+  assert.deepEqual(tracker.opened, ['flac'])
+})
+
+test('findRelease opens its best matches at once, and plays the best one that opens', async () => {
+  const registry = new ProviderRegistry()
+  const started: string[] = []
+  let failBroken: () => void = () => {}
+  const tracker = fakeProvider('tracker', {
+    search: async () => ({
+      albums: [
+        { ...album('broken', 'Drake - HABIBTI (FOMO) [FLAC]'), seeders: 80 },
+        { ...album('works', 'Drake - HABIBTI (FOMO) [MP3]'), seeders: 5 }
+      ],
+      songs: []
+    }),
+    open: a => {
+      started.push(a.ref)
+      // The best match fails only once the second one has already been asked for.
+      if (a.ref === 'broken') return new Promise((_resolve, reject) => (failBroken = () => reject(new Error('gone'))))
+      failBroken()
+      return Promise.resolve({ kind: 'torrent', torrent: `magnet:?xt=urn:btih:${'c'.repeat(40)}` })
+    }
+  })
+  registry.setProviders([tracker])
+  const playable = await registry.findRelease({ kind: 'album', title: 'HABIBTI (FOMO)', artist: 'Drake' })
+  assert.deepEqual(started, ['broken', 'works'])
+  assert.equal(playable.kind, 'torrent')
 })
 
 test('suggested songs open through findRelease, keep their covers, and outlive a provider change', async () => {

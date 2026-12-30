@@ -7,6 +7,16 @@ import type { Navigation } from './useNavigation'
 const MAX_CACHED_SEARCHES = 20
 
 /**
+ * Sections that had already answered keep their objects when later sources answer, so a section's own state (pages
+ * loaded with "Load more") isn't reset each time.
+ */
+function keepAnswered(prev: SearchState | undefined, next: SearchState): SearchState {
+  if (prev?.status !== 'done' || next.status !== 'done') return next
+  const answered = new Map(prev.results.sections.filter(s => !s.pending).map(s => [s.id, s]))
+  return { ...next, results: { ...next.results, sections: next.results.sections.map(s => answered.get(s.id) ?? s) } }
+}
+
+/**
  * Search results by query, so going back to a search shows it again without re-running it. Only the latest run of a
  * query is kept, and a search dropped from the cache runs again when its page is shown.
  */
@@ -23,7 +33,7 @@ export function useSearches({ page, nav }: { page: Page; nav: Pick<Navigation, '
       searchIds.current.set(query, id)
       const store = (state: SearchState) =>
         setSearches(prev => {
-          const next = { ...prev, [query]: state }
+          const next = { ...prev, [query]: keepAnswered(prev[query], state) }
           const keys = Object.keys(next)
           for (const key of keys.slice(0, Math.max(0, keys.length - MAX_CACHED_SEARCHES))) delete next[key]
           return next
@@ -33,7 +43,10 @@ export function useSearches({ page, nav }: { page: Page; nav: Pick<Navigation, '
         cancelLoad()
         navigate({ kind: 'search', query })
       }
-      const response = await window.chomusuke.search(query)
+      // Each source's results show as soon as it answers; the rest are marked pending until they do.
+      const response = await window.chomusuke.search(query, results => {
+        if (searchIds.current.get(query) === id) store({ query, status: 'done', results })
+      })
       if (searchIds.current.get(query) !== id) return
       store(
         response.ok

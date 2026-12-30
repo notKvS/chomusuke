@@ -1,4 +1,4 @@
-import type { BrowseResponse, ExploreOverview, LoadResult, SearchResponse } from '../../shared/types.ts'
+import type { BrowseResponse, ExploreOverview, LoadResult, SearchResponse, SearchResults } from '../../shared/types.ts'
 import { logger } from '../log.ts'
 import { findTrack } from '../providers/chart-match.ts'
 import { SourceError } from '../source.ts'
@@ -20,14 +20,14 @@ export function createSearchApi(
   let activeSearch: AbortController | null = null
 
   return {
-    search: async (rawQuery: unknown): Promise<SearchResponse> => {
+    search: async (rawQuery: unknown, onProgress?: (results: SearchResults) => void): Promise<SearchResponse> => {
       if (!validQuery(rawQuery)) return { ok: false, error: BAD_QUERY }
       // Only one search runs at a time; a new query cancels the previous one's requests.
       activeSearch?.abort()
       const controller = new AbortController()
       activeSearch = controller
       try {
-        return { ok: true, results: await registry.search(rawQuery.trim(), controller.signal) }
+        return { ok: true, results: await registry.search(rawQuery.trim(), controller.signal, onProgress) }
       } catch (err) {
         if (controller.signal.aborted) return { ok: false, error: 'Search was replaced by a newer one.' }
         log.error('failed:', err)

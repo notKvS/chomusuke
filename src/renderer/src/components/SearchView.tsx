@@ -30,6 +30,12 @@ const albumSubtitle = (album: SearchAlbum): string =>
 const isEmpty = (results: SearchResults): boolean =>
   results.songs.length === 0 && results.sections.every(section => section.albums.length === 0)
 
+/** "Audius", "Audius and SoundCloud", "Audius, SoundCloud and 3 more" */
+function nameList(names: string[]): string {
+  if (names.length <= 2) return names.join(' and ')
+  return `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`
+}
+
 /**
  * Search results: matching songs first, then one section of albums per source (cards or a release list, as the
  * source prefers). Shows a sticker for errors, no sources and no results.
@@ -37,6 +43,8 @@ const isEmpty = (results: SearchResults): boolean =>
 export function SearchView({ search, isPlaying, onPlaySong, onOpenAlbum, onRetry, onManagePlugins }: Props) {
   const results = search.status === 'done' ? search.results : null
   const noSources = results !== null && results.sections.length === 0
+  // Results arrive source by source; these haven't answered yet.
+  const waitingFor = results?.sections.filter(section => section.pending).map(section => section.name) ?? []
 
   // The phone's Search tab opens the page before anything has been typed.
   if (!search.query) {
@@ -54,7 +62,13 @@ export function SearchView({ search, isPlaying, onPlaySong, onOpenAlbum, onRetry
     <div className="page search">
       <h1 className="search__title">Results for “{search.query}”</h1>
 
-      {search.status === 'loading' && (
+      {waitingFor.length > 0 && (
+        <p className="search__waiting" aria-live="polite">
+          Still searching {nameList(waitingFor)}…
+        </p>
+      )}
+
+      {(search.status === 'loading' || (results && waitingFor.length > 0 && isEmpty(results))) && (
         <div className="song-list" aria-busy="true">
           {['a', 'b', 'c', 'd', 'e'].map(key => (
             <div key={key} className="skeleton-row" />
@@ -83,7 +97,7 @@ export function SearchView({ search, isPlaying, onPlaySong, onOpenAlbum, onRetry
         </div>
       )}
 
-      {results && !noSources && isEmpty(results) && !results.sections.some(s => s.error) && (
+      {results && !noSources && waitingFor.length === 0 && isEmpty(results) && !results.sections.some(s => s.error) && (
         <div className="search__message">
           <Sticker scene="search-empty">
             <p>Try fewer words, or just the artist's name.</p>

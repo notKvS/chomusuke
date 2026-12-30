@@ -3,9 +3,13 @@ import { handle } from './guard.ts'
 
 export function register(deps: IpcDeps): void {
   const { assertTrustedSender, api } = deps
-  handle('search:query', (event, query) => {
+  // Results so far go back as `search:progress` events, tagged with the id the renderer gave this search.
+  handle('search:query', (event, query, searchId) => {
     assertTrustedSender(event)
-    return api.search(query)
+    if (!Number.isSafeInteger(searchId)) return api.search(query)
+    return api.search(query, results => {
+      if (!event.sender.isDestroyed()) event.sender.send('search:progress', searchId, results)
+    })
   })
 
   handle('search:shelf', (event, query) => {
