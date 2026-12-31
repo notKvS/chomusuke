@@ -1,5 +1,13 @@
 import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useState } from 'react'
-import type { PluginKind, ProviderSettingsView, ProvidersResponse, TorznabForm } from '../../../../shared/types'
+import type {
+  PluginKind,
+  PluginUpdateReport,
+  PluginUpdateState,
+  ProviderSettingsView,
+  ProvidersResponse,
+  TorznabForm
+} from '../../../../shared/types'
+import { SettingRow } from '../controls/SettingRow'
 import { type Status, StatusLine } from '../controls/StatusLine'
 import { Switch } from '../controls/Switch'
 import { Icon } from '../Icon'
@@ -165,6 +173,8 @@ export function PluginsSettings() {
         <PluginRows plugins={plugins} {...rowActions} onReorder={ids => void reorder(ids)} />
       </section>
 
+      <PluginUpdates apply={apply} />
+
       <section className="shelf">
         <h2 className="shelf__title">Torznab indexers</h2>
         <p className="sources__help">
@@ -305,6 +315,71 @@ function PluginRows({ plugins, apply, onToggle, onRemove, onReorder }: PluginRow
         />
       )}
     </>
+  )
+}
+
+function describeUpdates(report: PluginUpdateReport): Status {
+  const parts: string[] = []
+  if (report.updated.length > 0) parts.push(`Updated ${report.updated.join(', ')}.`)
+  if (report.needsReview.length > 0)
+    parts.push(
+      report.needsReview.length === 1
+        ? `${report.needsReview[0]} has an update that reaches other websites: add its repository again to accept it.`
+        : `${report.needsReview.join(', ')} have updates that reach other websites: add their repositories again to accept them.`
+    )
+  if (report.failed.length > 0) parts.push(`Couldn’t reach ${report.failed.join(', ')}.`)
+  if (parts.length === 0) return { kind: 'ok', text: 'Your plugins are up to date.' }
+  return { kind: report.failed.length > 0 && report.updated.length === 0 ? 'error' : 'ok', text: parts.join(' ') }
+}
+
+function PluginUpdates({ apply }: { apply: (response: ProvidersResponse) => boolean }) {
+  const [state, setState] = useState<PluginUpdateState | null>(null)
+  const [status, setStatus] = useState<Status | null>(null)
+
+  useEffect(() => {
+    void window.chomusuke.getPluginUpdates().then(setState)
+  }, [])
+
+  const checkNow = async () => {
+    setStatus({ kind: 'busy', text: 'Checking for plugin updates…' })
+    const response = await window.chomusuke.updatePlugins()
+    if (!response.ok) return setStatus({ kind: 'error', text: response.error })
+    apply({ ok: true, providers: response.providers })
+    setState(response.state)
+    setStatus(describeUpdates(response.report))
+  }
+
+  if (!state) return null
+  return (
+    <section className="shelf">
+      <h2 className="shelf__title">Plugin updates</h2>
+      <div className="sharing">
+        <SettingRow
+          title="Update plugins automatically"
+          hint="Plugins and charts added from a repository are checked twice a day and updated in the background, keeping their settings. An update that wants to reach other websites waits until you add its repository again. Built-in plugins update with the app."
+        >
+          <Switch
+            checked={state.autoUpdate}
+            label="Update plugins automatically"
+            onChange={enabled => void window.chomusuke.setPluginAutoUpdate(enabled).then(setState)}
+          />
+        </SettingRow>
+        <SettingRow
+          title="Check for plugin updates"
+          hint={state.lastCheck ? `Last checked ${new Date(state.lastCheck).toLocaleString()}.` : 'Not checked yet.'}
+        >
+          <button
+            type="button"
+            className="pill-button"
+            disabled={status?.kind === 'busy'}
+            onClick={() => void checkNow()}
+          >
+            Check now
+          </button>
+        </SettingRow>
+      </div>
+      {status && <StatusLine status={status} as="p" />}
+    </section>
   )
 }
 

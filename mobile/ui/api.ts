@@ -18,7 +18,7 @@ import { RatingsStore } from '../../src/core/ratings.ts'
 import { RecentAlbums } from '../../src/core/recent.ts'
 import { createSimilarSongs } from '../../src/core/similar.ts'
 import { regionOf } from '../../src/renderer/src/components/explore-choice.ts'
-import type { ChomusukeApi, LibraryView, TorrentStats, UpdateState } from '../../src/shared/types.ts'
+import type { AutoBackupView, ChomusukeApi, LibraryView, TorrentStats, UpdateState } from '../../src/shared/types.ts'
 import { PhoneHttpSource } from './http-albums.ts'
 import { openPluginFrame } from './plugins/frame.ts'
 import { PhonePlugins } from './plugins/host.ts'
@@ -29,6 +29,7 @@ const log = logger('app')
 
 const STATS_INTERVAL_MS = 2000
 const NOT_YET = { ok: false as const, error: 'Not available on the phone yet.' }
+const NO_AUTO_BACKUP: AutoBackupView = { frequency: 'off', keep: 5, folder: '' }
 
 const EMPTY_LIBRARY: LibraryView = {
   sharing: {
@@ -133,11 +134,21 @@ export async function createPhoneApi({
     deviceCountry: regionOf(navigator.language)
   })
 
-  const { importPlugins, setPluginOptions, testPlugin } = createPluginsApi({
+  const {
+    importPlugins,
+    setPluginOptions,
+    testPlugin,
+    getPluginUpdates,
+    setPluginAutoUpdate,
+    updatePlugins,
+    startAutoUpdates
+  } = createPluginsApi({
     settings,
     rebuildProviders,
     pluginRuntime
   })
+  // A fixture build reaches no plugin site, so it doesn't look for updates either.
+  if (!magnet) startAutoUpdates()
 
   const updateState: UpdateState = { currentVersion: version, status: { state: 'off' }, selfUpdate: false }
   const noop = async () => {}
@@ -149,6 +160,9 @@ export async function createPhoneApi({
     importPlugins,
     setPluginOptions,
     testPlugin,
+    getPluginUpdates,
+    setPluginAutoUpdate,
+    updatePlugins,
     passPluginBotCheck: async () => NOT_YET,
     onStats: listener => {
       const timer = setInterval(() => {
@@ -170,6 +184,10 @@ export async function createPhoneApi({
     getDiscordStatus: async () => ({ kind: 'off' }),
     exportBackup: async () => NOT_YET,
     importBackup: async () => NOT_YET,
+    getAutoBackup: async () => NO_AUTO_BACKUP,
+    setAutoBackup: async () => NO_AUTO_BACKUP,
+    chooseAutoBackupFolder: async () => NO_AUTO_BACKUP,
+    runAutoBackup: async () => NO_AUTO_BACKUP,
     getUpdateState: async () => updateState,
     checkForUpdates: async () => updateState,
     installUpdate: noop,

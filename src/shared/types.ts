@@ -218,6 +218,17 @@ export type BackupImportResult =
   | { ok: false; error: string }
   | null
 
+export type BackupFrequency = 'off' | 'daily' | 'weekly'
+
+/** Automatic backups as Settings shows them. `folder` is where they go (the default one until another is chosen). */
+export interface AutoBackupView {
+  frequency: BackupFrequency
+  keep: number
+  folder: string
+  lastBackupAt?: string
+  lastError?: string
+}
+
 /** Optional display info for curated sources (the torrent itself carries no artist metadata). */
 export interface SourceHints {
   title?: string
@@ -375,6 +386,26 @@ export interface TorznabForm {
 export type PluginKind = 'provider' | 'chart'
 
 export type ProvidersResponse = { ok: true; providers: ProviderSettingsView[] } | { ok: false; error: string }
+
+/** Whether plugins installed from repositories update themselves, and when they were last checked. */
+export interface PluginUpdateState {
+  autoUpdate: boolean
+  /** ISO date */
+  lastCheck?: string
+}
+
+/** What a check for plugin updates did, by plugin name. */
+export interface PluginUpdateReport {
+  updated: string[]
+  /** Newer versions that want to reach other websites: they wait until the repository is added again. */
+  needsReview: string[]
+  /** Repositories that couldn't be reached (their address) */
+  failed: string[]
+}
+
+export type PluginUpdateResponse =
+  | { ok: true; state: PluginUpdateState; report: PluginUpdateReport; providers: ProviderSettingsView[] }
+  | { ok: false; error: string }
 /** `challenge`: the site answered with a bot check, which `passPluginBotCheck` lets the user pass. */
 export type TestResponse = { ok: true; message: string } | { ok: false; error: string; challenge?: boolean }
 
@@ -453,6 +484,10 @@ export interface ChomusukeApi {
   reorderProviders(ids: string[]): Promise<ProvidersResponse>
   /** Installs the plugins of one kind from a repository; the other kind is left for its own tab. */
   importPlugins(repositoryUrl: string, kind: PluginKind): Promise<ProvidersResponse>
+  getPluginUpdates(): Promise<PluginUpdateState>
+  setPluginAutoUpdate(enabled: boolean): Promise<PluginUpdateState>
+  /** Checks every plugin repository now and installs the updates it can. */
+  updatePlugins(): Promise<PluginUpdateResponse>
   setPluginOptions(id: string, values: Record<string, string | boolean>): Promise<ProvidersResponse>
   testPlugin(id: string): Promise<TestResponse>
   /** Opens the plugin's site in a window to pass its bot check; resolves when the window is closed. */
@@ -507,6 +542,12 @@ export interface ChomusukeApi {
   exportBackup(appearance: unknown): Promise<BackupExportResult>
   /** Reads a backup file and merges it in; kept albums are re-downloaded in the background. */
   importBackup(): Promise<BackupImportResult>
+  getAutoBackup(): Promise<AutoBackupView>
+  setAutoBackup(settings: { frequency: BackupFrequency; keep: number }): Promise<AutoBackupView>
+  /** Asks for the folder automatic backups go to. */
+  chooseAutoBackupFolder(): Promise<AutoBackupView>
+  /** Saves an automatic backup with this appearance when one is due, or straight away with `now`. */
+  runAutoBackup(appearance: unknown, now: boolean): Promise<AutoBackupView>
   getPlaylists(): Promise<Playlist[]>
   createPlaylist(name: string): Promise<{ playlists: Playlist[]; id?: string; error?: string }>
   renamePlaylist(id: string, name: string): Promise<Playlist[]>

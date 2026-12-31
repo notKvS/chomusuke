@@ -1,4 +1,4 @@
-import type { PluginOptionView, ProviderSettingsView } from '../../shared/types.ts'
+import type { PluginOptionView, PluginUpdateState, ProviderSettingsView } from '../../shared/types.ts'
 import { sha256Hex } from '../hash.ts'
 import { readJsonFile, writeJsonFile } from '../json-file.ts'
 import { logger } from '../log.ts'
@@ -139,6 +139,9 @@ export class ProviderSettingsStore {
   private readonly codes = new Map<string, string>()
   /** Bundled plugins the user removed; they are not reinstalled. */
   private dismissed = new Set<string>()
+  /** Plugins installed from repositories are checked for new versions now and then. */
+  private autoUpdatePlugins = true
+  private lastPluginCheck: string | undefined
   private readonly file: string
   private readonly box: SecretBox
   private readonly pluginsDir: string
@@ -166,6 +169,9 @@ export class ProviderSettingsStore {
         ? raw.dismissedPlugins.filter(v => typeof v === 'string')
         : []
     )
+    if (isRecord(raw) && typeof raw.autoUpdatePlugins === 'boolean') this.autoUpdatePlugins = raw.autoUpdatePlugins
+    if (isRecord(raw) && typeof raw.lastPluginCheck === 'string' && !Number.isNaN(Date.parse(raw.lastPluginCheck)))
+      this.lastPluginCheck = raw.lastPluginCheck
     const entries: StoredProvider[] = []
     // In the saved order: it is the order sources are searched in, which the user can change.
     for (const item of list) {
@@ -294,6 +300,50 @@ export class ProviderSettingsStore {
       return entry.codeSha256 !== sha256Hex(code) || entry.manifest.version !== manifest.version
     })
     if (pending.length > 0) await this.installPlugins(repository, pending, true)
+  }
+
+  get pluginUpdates(): PluginUpdateState {
+    return { autoUpdate: this.autoUpdatePlugins, ...(this.lastPluginCheck ? { lastCheck: this.lastPluginCheck } : {}) }
+  }
+
+  async setAutoUpdatePlugins(enabled: unknown): Promise<void> {
+    if (typeof enabled !== 'boolean') throw new SettingsError('Invalid setting.')
+    this.autoUpdatePlugins = enabled
+    await this.persist()
+  }
+
+  async markPluginsChecked(at: Date): Promise<void> {
+    this.lastPluginCheck = at.toISOString()
+    await this.persist()
+  }
+
+  /** Repositories installed plugins came from. Bundled ones (an unreachable `.invalid` address) update with the app. */
+  pluginRepositories(): string[] {
+    const repositories = this.entries.flatMap(e => (e.type === 'plugin' ? [e.repository] : []))
+    return [...new Set(repositories)].filter(url => !new URL(url).hostname.endsWith('.invalid'))
+  }
+
+  /**
+   * Updates the plugins already installed from `repository` to the versions it now lists. Plugins that aren't
+   * installed are left out, and so is any update that asks for other websites than before: those wait for the user
+   * to add the repository again, so new sites (and the saved sign-in) are never handed over without asking.
+   */
+  async applyRepositoryUpdate(
+    repository: string,
+    installs: Array<{ manifest: PluginManifest; code: string }>
+  ): Promise<{ updated: string[]; needsReview: string[] }> {
+    const sameHosts = (a: string[], b: string[]) => [...a].sort().join() === [...b].sort().join()
+    const updates: Array<{ manifest: PluginManifest; code: string }> = []
+    const needsReview: string[] = []
+    for (const install of installs) {
+      const entry = this.entries.find(e => e.id === `plugin-${install.manifest.id}`)
+      if (entry?.type !== 'plugin' || entry.repository !== repository) continue
+      if (entry.codeSha256 === sha256Hex(install.code) && entry.manifest.version === install.manifest.version) continue
+      if (sameHosts(entry.manifest.hosts, install.manifest.hosts)) updates.push(install)
+      else needsReview.push(entry.manifest.name)
+    }
+    if (updates.length > 0) await this.installPlugins(repository, updates)
+    return { updated: updates.map(({ manifest }) => manifest.name), needsReview }
   }
 
   /** Saves option values; for secrets, an empty string keeps the saved value. */
@@ -505,7 +555,13 @@ export class ProviderSettingsStore {
 
   private async persist(): Promise<void> {
     const body = JSON.stringify(
-      { version: FILE_VERSION, providers: this.entries, dismissedPlugins: [...this.dismissed] },
+      {
+        version: FILE_VERSION,
+        providers: this.entries,
+        dismissedPlugins: [...this.dismissed],
+        autoUpdatePlugins: this.autoUpdatePlugins,
+        ...(this.lastPluginCheck ? { lastPluginCheck: this.lastPluginCheck } : {})
+      },
       null,
       2
     )

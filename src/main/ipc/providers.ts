@@ -12,6 +12,7 @@ const log = logger('sources')
 export function register(deps: IpcDeps): void {
   const { assertTrustedSender, api, settings, pluginRuntime, rebuildProviders, mainWindow } = deps
   const plugins = createPluginsApi({ settings, rebuildProviders, pluginRuntime })
+  plugins.startAutoUpdates()
   handle('providers:list', event => {
     assertTrustedSender(event)
     return api.listProviders()
@@ -45,6 +46,21 @@ export function register(deps: IpcDeps): void {
   handle('plugins:set-options', (event, id: unknown, values: unknown) => {
     assertTrustedSender(event)
     return plugins.setPluginOptions(id, values)
+  })
+
+  handle('plugins:update-state', event => {
+    assertTrustedSender(event)
+    return plugins.getPluginUpdates()
+  })
+
+  handle('plugins:set-auto-update', (event, enabled: unknown) => {
+    assertTrustedSender(event)
+    return plugins.setPluginAutoUpdate(enabled)
+  })
+
+  handle('plugins:update', event => {
+    assertTrustedSender(event)
+    return plugins.updatePlugins()
   })
 
   handle('plugins:test', async (event, id: unknown): Promise<TestResponse> => {

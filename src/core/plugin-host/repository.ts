@@ -12,11 +12,23 @@ export const pluginKind = (value: unknown): PluginKind => {
   throw new SettingsError('Unknown plugin type.')
 }
 
+type RepositoryDownload = { url: string; installs: Array<{ manifest: PluginManifest; code: string }> }
+
+export type { RepositoryDownload }
+
 /** Downloads a repository manifest and the code of every plugin of this kind that it lists. */
-export async function downloadRepository(
-  rawUrl: unknown,
-  kind: PluginKind
-): Promise<{ url: string; installs: Array<{ manifest: PluginManifest; code: string }> }> {
+export async function downloadRepository(rawUrl: unknown, kind: PluginKind): Promise<RepositoryDownload> {
+  const { url, installs } = await downloadRepositoryPlugins(rawUrl)
+  try {
+    return { url, installs: forKind(installs, kind) }
+  } catch (err) {
+    if (err instanceof PluginError) throw new SettingsError(err.message)
+    throw err
+  }
+}
+
+/** Downloads a repository manifest and the code of every plugin it lists, whatever their kind. */
+export async function downloadRepositoryPlugins(rawUrl: unknown): Promise<RepositoryDownload> {
   const { url, privateHttp } = validateRepositoryUrl(rawUrl)
   const origin = new URL(url).origin
   const policy = {
@@ -40,7 +52,7 @@ export async function downloadRepository(
         })
       }))
     )
-    return { url, installs: forKind(installs, kind) }
+    return { url, installs }
   } catch (err) {
     if (err instanceof PluginError || err instanceof SettingsError) throw new SettingsError(err.message)
     if (err instanceof FetchError)

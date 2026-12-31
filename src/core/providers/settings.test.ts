@@ -498,3 +498,63 @@ test('a plugin whose code file was deleted is skipped on load', () =>
       false
     )
   }))
+
+test('repository updates keep settings, skip uninstalled plugins, and wait when the sites change', () =>
+  withStore(async (store, file) => {
+    const { parseRepository } = await import('../plugin-host/manifest.ts')
+    const repo = 'https://plugins.example/index.json'
+    const bundledRepo = 'https://bundled.chomusuke.invalid/plugins/index.json'
+    const make = (id: string, version: string, hosts: string[], from = repo) =>
+      parseRepository(
+        [
+          {
+            manifestVersion: 1,
+            id,
+            name: id.toUpperCase(),
+            version,
+            type: 'torrent',
+            code: `${id}.js`,
+            hosts,
+            options: { token: { type: 'string', label: 'T', secret: true } }
+          }
+        ],
+        from
+      )[0]
+    await store.installPlugins(repo, [
+      { manifest: make('alpha', '1', ['alpha.example']), code: 'export default { v: 1 }' },
+      { manifest: make('beta', '1', ['beta.example']), code: 'export default { v: 1 }' }
+    ])
+    await store.installPlugins(
+      bundledRepo,
+      [{ manifest: make('built', '1', ['built.example'], bundledRepo), code: 'export default {}' }],
+      true
+    )
+    await store.setPluginOptions('plugin-alpha', { token: 'secret' })
+
+    const result = await store.applyRepositoryUpdate(repo, [
+      { manifest: make('alpha', '2', ['alpha.example']), code: 'export default { v: 2 }' },
+      { manifest: make('beta', '2', ['beta.example', 'cdn.example']), code: 'export default { v: 2 }' },
+      { manifest: make('gamma', '1', ['gamma.example']), code: 'export default {}' }
+    ])
+    assert.deepEqual(result, { updated: ['ALPHA'], needsReview: ['BETA'] })
+    assert.equal(store.pluginConfig('plugin-alpha').manifest.version, '2')
+    assert.equal(store.pluginConfig('plugin-alpha').options.token, 'secret')
+    assert.equal(store.pluginConfig('plugin-beta').manifest.version, '1')
+    assert.equal(
+      store.list().some(p => p.id === 'plugin-gamma'),
+      false
+    )
+    assert.deepEqual(
+      await store.applyRepositoryUpdate(repo, [
+        { manifest: make('alpha', '2', ['alpha.example']), code: 'export default { v: 2 }' }
+      ]),
+      { updated: [], needsReview: [] }
+    )
+    assert.deepEqual(store.pluginRepositories(), [repo])
+
+    await store.setAutoUpdatePlugins(false)
+    await store.markPluginsChecked(new Date('2026-01-02T03:04:05Z'))
+    const reloaded = new ProviderSettingsStore(file, box)
+    await reloaded.load()
+    assert.deepEqual(reloaded.pluginUpdates, { autoUpdate: false, lastCheck: '2026-01-02T03:04:05.000Z' })
+  }))

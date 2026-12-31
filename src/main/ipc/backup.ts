@@ -3,7 +3,7 @@ import path from 'node:path'
 import { app, dialog } from 'electron'
 import parseTorrent, { toMagnetURI } from 'parse-torrent'
 import { BackupError, buildBackup, MAX_BACKUP_BYTES, parseBackup } from '../../core/backup.ts'
-import type { BackupExportResult, BackupImportResult } from '../../shared/types.ts'
+import type { AutoBackupView, BackupExportResult, BackupImportResult } from '../../shared/types.ts'
 import type { TorrentEngine } from '../engine.ts'
 import { logger } from '../log.ts'
 import type { SeedLibrary } from '../seeding.ts'
@@ -55,8 +55,21 @@ async function keptAlbumsForBackup(
   return albums
 }
 
+/** Writes a full backup (ratings, kept albums, playlists and `appearance`) to `filePath`. */
+async function writeBackupFile(deps: IpcDeps, filePath: string, appearance: unknown) {
+  const backup = buildBackup({
+    app: `Chomusuke ${app.getVersion()}`,
+    ratings: deps.ratings.list(),
+    albums: await keptAlbumsForBackup(deps.library),
+    playlists: deps.playlists.list(),
+    appearance
+  })
+  await writeFile(filePath, JSON.stringify(backup, null, 2), 'utf8')
+  return backup
+}
+
 export function register(deps: IpcDeps): void {
-  const { assertTrustedSender, torrents, library, ratings, playlists } = deps
+  const { assertTrustedSender, torrents, library, ratings, playlists, autoBackup } = deps
   handle('backup:export', async (event, appearance: unknown): Promise<BackupExportResult> => {
     assertTrustedSender(event)
     const mainWindow = deps.mainWindow()
@@ -69,14 +82,7 @@ export function register(deps: IpcDeps): void {
     })
     if (picked.canceled || !picked.filePath) return null
     try {
-      const backup = buildBackup({
-        app: `Chomusuke ${app.getVersion()}`,
-        ratings: ratings.list(),
-        albums: await keptAlbumsForBackup(library),
-        playlists: playlists.list(),
-        appearance
-      })
-      await writeFile(picked.filePath, JSON.stringify(backup, null, 2), 'utf8')
+      const backup = await writeBackupFile(deps, picked.filePath, appearance)
       return {
         ok: true,
         path: picked.filePath,
@@ -114,5 +120,36 @@ export function register(deps: IpcDeps): void {
       log.error('import failed:', err)
       return { ok: false, error: 'Couldn’t read that backup.' }
     }
+  })
+
+  handle('backup:auto-get', (event): AutoBackupView => {
+    assertTrustedSender(event)
+    return autoBackup.view()
+  })
+
+  handle('backup:auto-set', async (event, raw: unknown): Promise<AutoBackupView> => {
+    assertTrustedSender(event)
+    return autoBackup.set(raw)
+  })
+
+  handle('backup:auto-folder', async (event): Promise<AutoBackupView> => {
+    assertTrustedSender(event)
+    const mainWindow = deps.mainWindow()
+    if (!mainWindow) return autoBackup.view()
+    const picked = await dialog.showOpenDialog(mainWindow, {
+      title: 'Folder for automatic backups',
+      defaultPath: autoBackup.view().folder,
+      properties: ['openDirectory', 'createDirectory']
+    })
+    const folder = picked.filePaths[0]
+    if (picked.canceled || !folder) return autoBackup.view()
+    return autoBackup.setFolder(folder)
+  })
+
+  handle('backup:auto-run', (event, appearance: unknown, now: unknown): Promise<AutoBackupView> => {
+    assertTrustedSender(event)
+    return autoBackup.run(async file => {
+      await writeBackupFile(deps, file, appearance)
+    }, now === true)
   })
 }

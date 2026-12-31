@@ -14,6 +14,7 @@ import { sidebarKey } from './navigation'
 import { PageContent } from './PageContent'
 import { queueEdges } from './queue'
 import { useAppearance } from './theme/useAppearance'
+import { useAutoBackup } from './useAutoBackup'
 import { useShell } from './useShell'
 import { useSidebarCollapsed } from './useSidebarCollapsed'
 import { useToast } from './useToast'
@@ -30,6 +31,7 @@ export function App() {
   const { ratings, playlists, player, nav, loaded, queue, loader, searches, runSearch, goHome, goSettings } = shell
   const { toggle } = player
   const { view, goTo } = nav
+  useAutoBackup(looks.appearance)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

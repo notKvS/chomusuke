@@ -4,6 +4,7 @@ import type { PlaylistStore } from '../../core/playlists.ts'
 import type { PluginManifest } from '../../core/plugin-host/manifest.ts'
 import type { ProviderSettingsStore } from '../../core/providers/settings.ts'
 import type { RatingsStore } from '../../core/ratings.ts'
+import type { AutoBackup } from '../auto-backup.ts'
 import type { DiscordPresence } from '../discord.ts'
 import type { TorrentEngine } from '../engine.ts'
 import type { PluginHost } from '../plugin-host/host.ts'
@@ -32,4 +33,5 @@ export interface IpcDeps {
   /** Builds the providers from the enabled settings, after a plugin's settings change. */
   rebuildProviders: () => void
   updater: Updater
+  autoBackup: AutoBackup
 }

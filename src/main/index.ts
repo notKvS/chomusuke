@@ -15,6 +15,7 @@ import { ProviderSettingsStore, type SecretBox } from '../core/providers/setting
 import { RatingsStore } from '../core/ratings.ts'
 import { RecentAlbums } from '../core/recent.ts'
 import { createSimilarSongs } from '../core/similar.ts'
+import { AutoBackup } from './auto-backup.ts'
 import { handleCrash, watchForCrashes } from './crash.ts'
 import { isCrash } from './crash-info.ts'
 import { DiscordPresence } from './discord.ts'
@@ -77,6 +78,10 @@ const ratings = new RatingsStore(path.join(app.getPath('userData'), 'ratings.jso
 const playlists = new PlaylistStore(path.join(app.getPath('userData'), 'playlists.json'))
 const history = new PlayHistory(path.join(app.getPath('userData'), 'history.json'))
 const recent = new RecentAlbums(path.join(app.getPath('userData'), 'recent.json'))
+const autoBackup = new AutoBackup(
+  path.join(app.getPath('userData'), 'auto-backup.json'),
+  path.join(app.getPath('documents'), 'Chomusuke backups')
+)
 const artistInfo = createArtistLookup()
 const similarSongs = createSimilarSongs()
 // Covers for chart entries and for the Discord status.
@@ -249,7 +254,8 @@ function registerIpc(
     presence,
     pluginRuntime,
     rebuildProviders,
-    updater
+    updater,
+    autoBackup
   }
   const areas = [
     providers,
@@ -336,6 +342,7 @@ app.whenReady().then(async () => {
   await playlists.load()
   await history.load()
   await recent.load()
+  await autoBackup.load()
   await library.purge().catch(err => log.warn('library: purging removed albums failed:', err))
   log.info(
     `library: ${library.list().length} kept, ${library.listStreamed().length} streamed; sharing`,

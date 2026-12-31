@@ -8,7 +8,7 @@ import { installedPlatform, installPlatform } from '../platform.ts'
 import { PluginError, parseRepository } from '../plugin-host/manifest.ts'
 import type { PluginRuntime } from '../plugin-host/provider.ts'
 import { ProviderSettingsStore, type SecretBox } from '../providers/settings.ts'
-import { createPluginsApi } from './plugins.ts'
+import { createPluginsApi, pluginCheckDue } from './plugins.ts'
 
 installNodePlatform()
 const nodePlatform = installedPlatform()
@@ -133,3 +133,62 @@ test('testPlugin answers a missing plugin and an unexpected failure with a messa
       assert.deepEqual(await api.testPlugin('plugin-jamendo'), { ok: false, error: 'The plugin isn’t working.' })
     }
   ))
+
+const streamPlugin = (repository: string, id: string, version: string) => ({
+  manifest: parseRepository(
+    [
+      {
+        manifestVersion: 1,
+        type: 'stream',
+        id,
+        name: id,
+        version,
+        code: `${new URL(repository).origin}/${id}.js`,
+        hosts: [`${id}.example`]
+      }
+    ],
+    repository
+  )[0],
+  code: `export default { version: '${version}' }`
+})
+
+test('a plugin update check installs what it can, reports unreachable repositories, and runs once at a time', async () => {
+  const store = new ProviderSettingsStore(path.join(dir, `u-${Math.random()}.json`), box)
+  await store.load()
+  const good = 'https://a.example/index.json'
+  const offline = 'https://b.example/index.json'
+  await store.installPlugins(good, [streamPlugin(good, 'alpha', '1')])
+  await store.installPlugins(offline, [streamPlugin(offline, 'delta', '1')])
+
+  let rebuilt = 0
+  const downloads: string[] = []
+  const api = createPluginsApi({
+    settings: store,
+    rebuildProviders: () => {
+      rebuilt++
+    },
+    pluginRuntime: () => assert.fail('no plugin runs during an update check'),
+    download: async repository => {
+      downloads.push(repository)
+      if (repository === offline) throw new Error('offline')
+      return { url: repository, installs: [streamPlugin(good, 'alpha', '2')] }
+    }
+  })
+
+  const [first, second] = await Promise.all([api.updatePlugins(), api.updatePlugins()])
+  assert.deepEqual(downloads, [good, offline])
+  assert.deepEqual(first, second)
+  assert.ok(first.ok)
+  assert.deepEqual(first.report, { updated: ['alpha'], needsReview: [], failed: ['b.example'] })
+  assert.equal(first.providers.find(p => p.id === 'plugin-alpha')?.version, '2')
+  assert.ok(first.state.lastCheck)
+  assert.equal(rebuilt, 1)
+})
+
+test('automatic plugin checks only run while switched on, at most every 12 hours', () => {
+  const now = new Date('2026-01-02T12:00:00Z')
+  assert.equal(pluginCheckDue({ autoUpdate: false }, now), false)
+  assert.equal(pluginCheckDue({ autoUpdate: true }, now), true)
+  assert.equal(pluginCheckDue({ autoUpdate: true, lastCheck: '2026-01-02T01:00:00Z' }, now), false)
+  assert.equal(pluginCheckDue({ autoUpdate: true, lastCheck: '2026-01-01T23:00:00Z' }, now), true)
+})

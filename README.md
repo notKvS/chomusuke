@@ -15,7 +15,7 @@ from torrents</b> </i>
 - 🔍 **Search** — one search across all your music sources. Click an artist's name anywhere to see everything by them.
 - 🔌 **Sources and plugins** — add the music sources you like in Settings. The Internet Archive and several free-music
   collections are ready to use, popular torrent sites can be switched on, and streaming services and more can be
-  installed as plugins.
+  installed as plugins. Plugins added from a repository keep themselves up to date.
 - ▶️ **Instant playback** — music starts within seconds from any source, even a torrent, without waiting for a
   download. Seek anywhere, queue an album, and use your media keys.
 - 🧲 **Stream from torrents** — paste a magnet link, info hash or `.torrent` link, or open a `.torrent` file. It shows up
@@ -44,7 +44,8 @@ from torrents</b> </i>
 - 💬 **Discord status** — show what you're listening to, with a button that sends friends to Chomusuke. Optional.
 - 🎨 **Make it yours** — ready-made light and dark themes, or pick your own colours, backgrounds, fonts and effects, even
   drifting sakura petals or snow.
-- 📦 **Backup** — move your ratings, saved albums, playlists and look to another computer.
+- 📦 **Backup** — move your ratings, saved albums, playlists and look to another computer, and back them up
+  automatically every day or week to a folder you choose.
 - 🔄 **Updates** — Chomusuke tells you when a new version is out.
 
 On Android, sharing, Discord status, backup, updates and passing a site's bot check aren't there yet: they're
