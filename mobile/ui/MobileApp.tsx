@@ -7,7 +7,6 @@ import { Splash } from '../../src/renderer/src/components/mascot/Splash'
 import { NowPlaying } from '../../src/renderer/src/components/NowPlaying'
 import { SECTION_TITLES } from '../../src/renderer/src/components/settings/SettingsView'
 import { PageContent } from '../../src/renderer/src/PageContent'
-import { queueEdges } from '../../src/renderer/src/queue'
 import { useAppearance } from '../../src/renderer/src/theme/useAppearance'
 import { useShell } from '../../src/renderer/src/useShell'
 import { useToast } from '../../src/renderer/src/useToast'
@@ -22,7 +21,7 @@ import './mobile.css'
 export function MobileApp() {
   const [toast, setToast] = useToast()
   const [nowPlayingOpen, setNowPlayingOpen] = useState(false)
-  const [lyricsOpen, setLyricsOpen] = useState(false)
+  const [sidePanel, setSidePanel] = useState<'lyrics' | 'queue' | null>(null)
   const shell = useShell(setToast, createNativeAudio)
   const looks = useAppearance(shell.player.state.album?.coverUrl)
   const [showSplash] = useState(looks.appearance.splash)
@@ -34,7 +33,11 @@ export function MobileApp() {
   const showNowPlaying = nowPlayingOpen && player.track !== null
   const canHandleBack = showNowPlaying || canGoBack
   const backRef = useRef(() => {})
-  backRef.current = () => (showNowPlaying ? setNowPlayingOpen(false) : goBack())
+  backRef.current = () => {
+    if (showNowPlaying && sidePanel) setSidePanel(null)
+    else if (showNowPlaying) setNowPlayingOpen(false)
+    else goBack()
+  }
   useEffect(() => {
     if (!canHandleBack) return
     const listener = onBackButtonPress(() => backRef.current()).catch(err => {
@@ -52,6 +55,10 @@ export function MobileApp() {
   const isTabRoot = view.kind === tab && !settingsSection
 
   const playingHash = player.state.album?.infoHash ?? null
+  const lyricsOpen = sidePanel === 'lyrics'
+  const queueOpen = sidePanel === 'queue'
+  const togglePanel = (panel: Exclude<typeof sidePanel, null>) =>
+    setSidePanel(current => (current === panel ? null : panel))
 
   return (
     <ArtistSearchContext.Provider value={shell.searchArtist}>
@@ -71,8 +78,10 @@ export function MobileApp() {
           {view.kind === 'library' ? (
             <LibraryPage
               likedCount={ratings.songs.filter(song => song.rating === 1).length}
+              queueCount={queue.queue?.items.length ?? 0}
               playlists={playlists.playlists}
               onLiked={() => goTo({ kind: 'liked' })}
+              onQueue={() => goTo({ kind: 'queue' })}
               onSaved={() => goTo({ kind: 'saved' })}
               onPlaylist={id => goTo({ kind: 'playlist', id })}
             />
@@ -85,6 +94,7 @@ export function MobileApp() {
               queue={queue.queue}
               ratings={ratings}
               playlists={playlists}
+              songActions={shell.songActions}
               looks={looks}
               onOpenAlbum={loader.openLoadedAlbum}
               onOpenSearchAlbum={loader.openSearchAlbum}
@@ -95,6 +105,10 @@ export function MobileApp() {
               onRetrySearch={query => void runSearch(query, false)}
               onPlayAlbumAt={queue.playAlbumAt}
               onStartQueue={queue.startQueue}
+              onPlayQueueAt={queue.playAt}
+              onMoveQueueItem={queue.move}
+              onRemoveQueueItem={queue.remove}
+              onClearQueue={queue.clear}
               onSettings={goSettings}
               onManagePlugins={shell.goPlugins}
               onManageCharts={shell.goCharts}
@@ -120,13 +134,19 @@ export function MobileApp() {
             playlists={playlists}
             mode={looks.shown.mode}
             seekThumb={looks.appearance.seekThumb}
-            queue={queue.queue ? queueEdges(queue.queue) : undefined}
+            queue={queue.queue}
             onOpenAlbum={() => {
               setNowPlayingOpen(false)
               if (playingHash) loader.openAlbum(playingHash)
             }}
             lyricsOpen={lyricsOpen}
-            onToggleLyrics={() => setLyricsOpen(open => !open)}
+            queueOpen={queueOpen}
+            onToggleLyrics={() => togglePanel('lyrics')}
+            onToggleQueue={() => togglePanel('queue')}
+            onPlayQueueAt={queue.playAt}
+            onMoveQueueItem={queue.move}
+            onRemoveQueueItem={queue.remove}
+            onClearQueue={queue.clear}
             onClose={() => setNowPlayingOpen(false)}
           />
         )}

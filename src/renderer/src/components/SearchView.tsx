@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import type { BrowseResponse, ProviderSection, SearchAlbum, SearchResults, SearchSong } from '../../../shared/types'
 import { formatBytes, formatTime, plural } from '../format'
+import type { SongActions, SongTarget } from '../song-actions'
 import { isSong } from '../songs'
+import type { Playlists } from '../usePlaylists'
+import type { Ratings } from '../useRatings'
 import { ArtistLink } from './ArtistLink'
 import { Card } from './Card'
 import { Cover } from './Cover'
 import { Icon } from './Icon'
 import { Sticker } from './mascot/Sticker'
+import { SongActionsMenu, useSongContextMenu } from './SongActionsMenu'
 import './AlbumView.css'
 import './SearchView.css'
 
@@ -22,6 +26,9 @@ interface Props {
   onOpenAlbum: (album: SearchAlbum, autoplay: boolean) => void
   onRetry: () => void
   onManagePlugins: () => void
+  ratings: Ratings
+  playlists: Playlists
+  songActions: SongActions
 }
 
 const albumSubtitle = (album: SearchAlbum): string =>
@@ -40,7 +47,18 @@ function nameList(names: string[]): string {
  * Search results: matching songs first, then one section of albums per source (cards or a release list, as the
  * source prefers). Shows a sticker for errors, no sources and no results.
  */
-export function SearchView({ search, isPlaying, onPlaySong, onOpenAlbum, onRetry, onManagePlugins }: Props) {
+export function SearchView({
+  search,
+  isPlaying,
+  onPlaySong,
+  onOpenAlbum,
+  onRetry,
+  onManagePlugins,
+  ratings,
+  playlists,
+  songActions
+}: Props) {
+  const songMenu = useSongContextMenu()
   const results = search.status === 'done' ? search.results : null
   const noSources = results !== null && results.sections.length === 0
   // Results arrive source by source; these haven't answered yet.
@@ -119,8 +137,19 @@ export function SearchView({ search, isPlaying, onPlaySong, onOpenAlbum, onRetry
           <ol className="song-list">
             {results.songs.map(song => {
               const playing = isPlaying(song)
+              const target: SongTarget = { kind: 'search', song }
+              const menuEntry = {
+                target,
+                rating: ratings.ratingOf('', song).rating,
+                onPlay: () => onPlaySong(song)
+              }
               return (
-                <li key={song.id}>
+                <li
+                  key={song.id}
+                  className="song-list__item"
+                  onMouseDown={event => songMenu.openOnRightButton(event, menuEntry)}
+                  onContextMenu={event => songMenu.open(event, menuEntry)}
+                >
                   <button
                     type="button"
                     className={`song-row ${playing ? 'is-current' : ''}`}
@@ -142,6 +171,14 @@ export function SearchView({ search, isPlaying, onPlaySong, onOpenAlbum, onRetry
                     {song.album.license && <span className="track__format">{song.album.license}</span>}
                     <span className="track__duration">{song.duration ? formatTime(song.duration) : ''}</span>
                   </button>
+                  <button
+                    type="button"
+                    className="icon-button song-menu-trigger song-list__more"
+                    aria-label={`More actions for ${song.title}`}
+                    onClick={event => songMenu.open(event, menuEntry)}
+                  >
+                    <Icon name="more" size={18} />
+                  </button>
                 </li>
               )
             })}
@@ -156,6 +193,9 @@ export function SearchView({ search, isPlaying, onPlaySong, onOpenAlbum, onRetry
         .map(section => (
           <Section key={section.id} section={section} query={search.query} onOpenAlbum={onOpenAlbum} />
         ))}
+      {songMenu.menu && (
+        <SongActionsMenu menu={songMenu.menu} actions={songActions} playlists={playlists} onClose={songMenu.close} />
+      )}
     </div>
   )
 }

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Album } from '../../../shared/types'
 import { formatBytes, formatSpeed, formatTime, plural } from '../format'
+import type { SongActions, SongTarget } from '../song-actions'
 import { isSingleSong } from '../songs'
 import type { Playlists } from '../usePlaylists'
 import type { Ratings } from '../useRatings'
@@ -12,6 +13,7 @@ import { Icon } from './Icon'
 import { LoaderScene } from './mascot/LoaderScene'
 import { Sticker } from './mascot/Sticker'
 import { RateButtons } from './RateButtons'
+import { SongActionsMenu, useSongContextMenu } from './SongActionsMenu'
 import { KeepButton, TorrentPanel, useTorrentDetails } from './TorrentPanel'
 import './AlbumView.css'
 
@@ -24,6 +26,7 @@ interface Props {
   onToggle: () => void
   ratings: Ratings
   playlists: Playlists
+  songActions: SongActions
 }
 
 /**
@@ -38,13 +41,15 @@ export function AlbumView({
   onPlay,
   onToggle,
   ratings,
-  playlists
+  playlists,
+  songActions
 }: Props) {
   const albumIsCurrent = album.tracks.some(t => t.id === currentTrackId)
   // An http album has no torrent: no swarm and nothing to save offline.
   const isTorrent = album.source !== 'http'
   const [details, refreshDetails] = useTorrentDetails(isTorrent ? album.infoHash : null)
   const [showTorrent, setShowTorrent] = useState(false)
+  const songMenu = useSongContextMenu()
 
   return (
     <div className="page album">
@@ -98,10 +103,25 @@ export function AlbumView({
       <ol className="tracklist">
         {album.tracks.map((track, index) => {
           const isCurrent = track.id === currentTrackId
+          const rating = ratings.ratingOf(album.infoHash, track).rating
+          const target: SongTarget = {
+            kind: 'loaded',
+            infoHash: album.infoHash,
+            key: track.key,
+            title: track.title,
+            artist: track.artist
+          }
+          const menuEntry = {
+            target,
+            rating,
+            onPlay: () => onPlay(index)
+          }
           return (
             <li
               key={track.id}
-              className={`track-row ${ratings.ratingOf(album.infoHash, track).rating === -1 ? 'is-disliked' : ''}`}
+              className={`track-row ${rating === -1 ? 'is-disliked' : ''}`}
+              onMouseDown={event => songMenu.openOnRightButton(event, menuEntry)}
+              onContextMenu={event => songMenu.open(event, menuEntry)}
             >
               <button
                 type="button"
@@ -138,11 +158,22 @@ export function AlbumView({
                   label={`Add ${track.title} to a playlist`}
                 />
                 <RateButtons infoHash={album.infoHash} track={track} ratings={ratings} />
+                <button
+                  type="button"
+                  className="icon-button song-menu-trigger track-actions__more"
+                  aria-label={`More actions for ${track.title}`}
+                  onClick={event => songMenu.open(event, menuEntry)}
+                >
+                  <Icon name="more" size={18} />
+                </button>
               </span>
             </li>
           )
         })}
       </ol>
+      {songMenu.menu && (
+        <SongActionsMenu menu={songMenu.menu} actions={songActions} playlists={playlists} onClose={songMenu.close} />
+      )}
     </div>
   )
 }

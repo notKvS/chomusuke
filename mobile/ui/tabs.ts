@@ -30,6 +30,7 @@ export function tabOf(view: View): Tab | undefined {
     case 'search':
       return 'search'
     case 'liked':
+    case 'queue':
     case 'saved':
     case 'playlist':
       return 'library'

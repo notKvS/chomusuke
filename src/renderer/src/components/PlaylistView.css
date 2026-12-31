@@ -59,4 +59,10 @@
   .playlist__order {
     display: inline-flex;
   }
+
+  @media (max-width: 37.5rem) {
+    .playlist__direct-action {
+      display: none;
+    }
+  }
 }

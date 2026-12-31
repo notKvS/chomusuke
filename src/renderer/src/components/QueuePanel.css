@@ -1,0 +1,123 @@
+@layer components {
+  .queue-panel__head {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.75rem 0.625rem 0.625rem 1.25rem;
+    border-bottom: 0.0625rem solid rgb(var(--ink-rgb) / 0.1);
+  }
+
+  .queue-panel__heading {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .queue-panel__heading h2,
+  .queue-panel__heading p {
+    margin: 0;
+  }
+
+  .queue-panel__heading h2 {
+    font-size: 1rem;
+  }
+
+  .queue-panel__heading p {
+    color: var(--text-2);
+    font-size: 0.75rem;
+  }
+
+  .queue-panel__list {
+    flex: 1;
+    margin: 0;
+    padding: 0.5rem;
+    overflow-y: auto;
+    list-style: none;
+    scrollbar-color: rgb(var(--tint-rgb) / 0.3) transparent;
+  }
+
+  .queue-panel__list li {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    border-radius: 0.625rem;
+  }
+
+  .queue-panel__list li:hover {
+    background: var(--hover);
+  }
+
+  .queue-panel__list li.is-current {
+    background: linear-gradient(90deg, rgb(var(--accent-rgb) / 0.16), transparent);
+  }
+
+  .queue-panel__list li.is-past {
+    opacity: 0.5;
+  }
+
+  .queue-panel__play {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 0.625rem;
+    min-width: 0;
+    padding: 0.625rem 0.25rem 0.625rem 0.5rem;
+  }
+
+  .queue-panel__index {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.5rem;
+    color: var(--text-3);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .queue-panel__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .queue-panel__title,
+  .queue-panel__sub {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .queue-panel__title {
+    font-weight: 700;
+  }
+
+  .queue-panel__sub {
+    color: var(--text-3);
+    font-size: 0.75rem;
+  }
+
+  .queue-panel__actions {
+    display: flex;
+    flex: none;
+  }
+
+  .queue-panel__actions .icon-button {
+    width: 2rem;
+    height: 2rem;
+  }
+
+  .queue-panel__empty {
+    display: grid;
+    flex: 1;
+    place-content: center;
+    justify-items: center;
+    gap: 0.75rem;
+    padding: 2rem;
+    color: var(--text-2);
+    text-align: center;
+  }
+
+  .queue-panel__empty p {
+    max-width: 15rem;
+    margin: 0;
+    line-height: 1.45;
+  }
+}

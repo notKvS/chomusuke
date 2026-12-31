@@ -431,6 +431,8 @@ export interface ChomusukeApi {
   getLyrics(query: LyricsQuery): Promise<LyricsResponse>
   /** Opens the album of a remembered http song again (asks its plugin), for playing a liked song or playlist entry. */
   openSong(song: SongRef): Promise<LoadResult>
+  /** Gets a reusable reference for a track of an album that is currently loaded. */
+  getSongRef(infoHash: string, key: string): Promise<SongRef | null>
   openTorrentFile(): Promise<LoadResult | null>
   /**
    * Searches every enabled source. `onProgress` gets the results so far each time a source answers, with the sources
@@ -499,6 +501,8 @@ export interface ChomusukeApi {
   getRatings(): Promise<RatedSong[]>
   /** Like (1), dislike (-1) or clear (0) a track of a loaded album. Returns the updated list. */
   rateTrack(infoHash: string, key: string, rating: 0 | 1 | -1): Promise<RatedSong[]>
+  /** Rates a song that is already known, such as a playlist or queue entry. */
+  rateSong(song: SongRef, rating: 0 | 1 | -1): Promise<RatedSong[]>
   /** Saves a backup file (ratings, kept albums and the given appearance settings); null when cancelled. */
   exportBackup(appearance: unknown): Promise<BackupExportResult>
   /** Reads a backup file and merges it in; kept albums are re-downloaded in the background. */
@@ -538,4 +542,21 @@ export interface WindowAppearance {
   zoom: number
   /** #rrggbb */
   titleBarColor: string
+}
+
+/** What the crash screen (crash.html) shows about the crash. */
+export interface CrashInfo {
+  what: string
+  note: string
+}
+
+/** The crash screen's "Share with developer": saved (the app then closes), cancelled, or it couldn't be saved. */
+export type ShareResult = { ok: true } | { ok: false; error: string } | null
+
+/** What the crash screen's own preload gives it: what happened, and the three ways out. */
+export interface CrashBridge {
+  info(): Promise<CrashInfo>
+  share(): Promise<ShareResult>
+  restart(): Promise<void>
+  quit(): Promise<void>
 }

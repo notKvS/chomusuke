@@ -1,24 +1,29 @@
 import { useState } from 'react'
 import type { RatedSong } from '../../../shared/types'
 import { formatTime } from '../format'
+import type { SongActions, SongTarget } from '../song-actions'
 import type { Playlists } from '../usePlaylists'
 import type { Ratings } from '../useRatings'
 import { AddToPlaylist } from './AddToPlaylist'
 import { Icon } from './Icon'
 import { Sticker } from './mascot/Sticker'
+import { SongActionsMenu, useSongContextMenu } from './SongActionsMenu'
 import './LikedView.css'
 
 export function LikedView({
   ratings,
   playlists,
-  onPlay
+  onPlay,
+  songActions
 }: {
   ratings: Ratings
   playlists: Playlists
   onPlay: (songs: RatedSong[], index: number) => void
+  songActions: SongActions
 }) {
   const [tab, setTab] = useState<1 | -1>(1)
   const songs = ratings.songs.filter(song => song.rating === tab)
+  const songMenu = useSongContextMenu()
 
   return (
     <div className="page liked">
@@ -78,35 +83,60 @@ export function LikedView({
         </div>
       ) : (
         <ol className="liked__list">
-          {songs.map((song, index) => (
-            <li key={song.id} className="liked-song">
-              <button
-                type="button"
-                className="liked-song__play"
-                onClick={() => onPlay(songs, index)}
-                title={`Play ${song.title}`}
+          {songs.map((song, index) => {
+            const target: SongTarget = { kind: 'known', song }
+            const menuEntry = { target, rating: song.rating, onPlay: () => onPlay(songs, index) }
+            return (
+              <li
+                key={song.id}
+                className="liked-song"
+                onMouseDown={event => songMenu.openOnRightButton(event, menuEntry)}
+                onContextMenu={event => songMenu.open(event, menuEntry)}
               >
-                <Icon name="play" size={22} />
-                <span className="liked-song__text">
-                  <span className="liked-song__title">{song.title}</span>
-                  <span className="liked-song__sub">{[song.artist, song.album].filter(Boolean).join(' · ')}</span>
-                </span>
-              </button>
-              <span className="liked-song__duration">{song.duration ? formatTime(song.duration) : ''}</span>
-              <span className="liked-song__date">{new Date(song.ratedAt).toLocaleDateString()}</span>
-              <AddToPlaylist playlists={playlists} songs={[song]} label={`Add ${song.title} to a playlist`} />
-              <button
-                type="button"
-                className="icon-button"
-                aria-label={`Remove rating for ${song.title}`}
-                title="Remove rating"
-                onClick={() => void ratings.rate(song.infoHash, song.key, 0)}
-              >
-                <Icon name="close" size={18} />
-              </button>
-            </li>
-          ))}
+                <button
+                  type="button"
+                  className="liked-song__play"
+                  onClick={() => onPlay(songs, index)}
+                  title={`Play ${song.title}`}
+                >
+                  <Icon name="play" size={22} />
+                  <span className="liked-song__text">
+                    <span className="liked-song__title">{song.title}</span>
+                    <span className="liked-song__sub">{[song.artist, song.album].filter(Boolean).join(' · ')}</span>
+                  </span>
+                </button>
+                <span className="liked-song__duration">{song.duration ? formatTime(song.duration) : ''}</span>
+                <span className="liked-song__date">{new Date(song.ratedAt).toLocaleDateString()}</span>
+                <AddToPlaylist
+                  playlists={playlists}
+                  songs={[song]}
+                  label={`Add ${song.title} to a playlist`}
+                  className="liked-song__direct-action"
+                />
+                <button
+                  type="button"
+                  className="icon-button liked-song__direct-action"
+                  aria-label={`Remove rating for ${song.title}`}
+                  title="Remove rating"
+                  onClick={() => void ratings.rate(song.infoHash, song.key, 0)}
+                >
+                  <Icon name="close" size={18} />
+                </button>
+                <button
+                  type="button"
+                  className="icon-button song-menu-trigger"
+                  aria-label={`More actions for ${song.title}`}
+                  onClick={event => songMenu.open(event, menuEntry)}
+                >
+                  <Icon name="more" size={18} />
+                </button>
+              </li>
+            )
+          })}
         </ol>
+      )}
+      {songMenu.menu && (
+        <SongActionsMenu menu={songMenu.menu} actions={songActions} playlists={playlists} onClose={songMenu.close} />
       )}
     </div>
   )

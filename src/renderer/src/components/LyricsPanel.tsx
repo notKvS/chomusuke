@@ -4,6 +4,7 @@ import { usePlaybackTime } from '../playbackTime'
 import { activeLine, useLyrics } from '../useLyrics'
 import type { Player } from '../usePlayer'
 import './LyricsPanel.css'
+import './SidePanel.css'
 
 /**
  * The words of the song that's playing, in a panel on the right side of the app (the mic button in the player bar
@@ -36,7 +37,7 @@ export function LyricsPanel({ player, open }: { player: Player; open: boolean })
   if (!open || !track) return null
   const artist = track.artist ?? state.album?.artist
   return (
-    <aside className="lyrics" aria-label="Lyrics">
+    <aside className="side-panel lyrics" aria-label="Lyrics">
       <header className="lyrics__head">
         <div className="lyrics__title">
           <h2>{track.title}</h2>

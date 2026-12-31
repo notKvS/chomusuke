@@ -32,4 +32,12 @@ test('rating takes song details from the loaded torrent, not the caller', async 
   })
   assert.deepEqual(await api.rateTrack(HASH, '1-song', 1), [])
   assert.deepEqual(saved, [[info, 1]])
+
+  const known = {
+    id: `${HASH}:1-song`,
+    ...info,
+    fingerprint: 'artist|song'
+  }
+  assert.deepEqual(await api.rateSong(known, -1), [])
+  assert.deepEqual(saved.at(-1), [known, -1])
 })

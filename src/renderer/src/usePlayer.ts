@@ -72,12 +72,14 @@ function bufferedAhead(audio: AudioOutput): number {
 /**
  * `onEdge` is asked to continue past the end (1) or before the start (-1) of the current album — e.g. to move on in a
  * playlist that spans several torrents. It returns true when it took over.
+ * `onBeforeNext` gets first refusal before the next track in the album, so a manually inserted queue item can play.
  */
 export function usePlayer(
   onError: (message: string) => void,
   shouldSkip: (track: Track) => boolean = () => false,
   onEdge: (direction: 1 | -1) => boolean = () => false,
-  createAudio: () => AudioOutput = () => new Audio()
+  createAudio: () => AudioOutput = () => new Audio(),
+  onBeforeNext: () => boolean = () => false
 ) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: the output is created once, whatever `createAudio` a later render passes
   const audio = useMemo(() => {
@@ -107,11 +109,13 @@ export function usePlayer(
   const onErrorRef = useRef(onError)
   const skipRef = useRef(shouldSkip)
   const edgeRef = useRef(onEdge)
+  const beforeNextRef = useRef(onBeforeNext)
   useEffect(() => {
     onErrorRef.current = onError
     skipRef.current = shouldSkip
     edgeRef.current = onEdge
-  }, [onError, shouldSkip, onEdge])
+    beforeNextRef.current = onBeforeNext
+  }, [onError, shouldSkip, onEdge, onBeforeNext])
 
   /** The next playable index after `index`, skipping what the user doesn't want to hear. */
   const nextIndex = useCallback((album: Album, index: number): number | undefined => {
@@ -161,6 +165,7 @@ export function usePlayer(
   )
 
   const next = useCallback(() => {
+    if (beforeNextRef.current()) return
     const { album, index } = queueRef.current
     const target = album ? nextIndex(album, index) : undefined
     if (album && target !== undefined) playAt(album, target)
@@ -225,6 +230,7 @@ export function usePlayer(
       },
       volumechange: () => patch({ volume: audio.volume, muted: audio.muted }),
       ended: () => {
+        if (beforeNextRef.current()) return
         const { album, index } = queueRef.current
         const target = album ? nextIndex(album, index) : undefined
         if (album && target !== undefined) playAt(album, target)

@@ -1,25 +1,4 @@
 @layer components {
-  /* A panel on the right side of the app, its own column between the top bar and the player: the page makes room
-     for it. Glass, like the toast. */
-  .lyrics {
-    grid-column: 3;
-    grid-row: 2;
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    margin: 0.75rem 0.75rem 0.75rem 0;
-    z-index: 2;
-    overflow: hidden;
-    border: 0.0625rem solid rgb(var(--ink-rgb) / 0.16);
-    border-radius: 1.125rem;
-    color: var(--text);
-    background: rgb(var(--surface-rgb) / 0.55);
-    backdrop-filter: blur(1.375rem) saturate(1.6);
-    box-shadow:
-      inset 0 0.0625rem 0 rgb(var(--ink-rgb) / 0.12),
-      0 1rem 2.5rem rgb(0 0 0 / 0.35);
-  }
-
   .lyrics__head {
     display: flex;
     align-items: center;

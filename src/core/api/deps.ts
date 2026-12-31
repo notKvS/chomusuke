@@ -55,6 +55,7 @@ export type CoreApi = Pick<
   ChomusukeApi,
   | 'loadSource'
   | 'openSong'
+  | 'getSongRef'
   | 'search'
   | 'searchShelf'
   | 'searchMore'
@@ -71,6 +72,7 @@ export type CoreApi = Pick<
   | 'getRadioSongs'
   | 'getRatings'
   | 'rateTrack'
+  | 'rateSong'
   | 'getPlaylists'
   | 'createPlaylist'
   | 'renamePlaylist'

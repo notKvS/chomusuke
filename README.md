@@ -33,6 +33,9 @@ from torrents</b> </i>
   releases.
 - 🎼 **Playlists** — mix songs from any album and any source, reorder, shuffle, and move on to the next album
   automatically.
+- 📋 **Your queue** — right-click a song (or use its more-actions button) to play it next, add it to the queue, put it
+  in a playlist, or rate it. The player’s Queue button opens beside it where lyrics appear, with controls to play,
+  reorder, remove or clear what is coming up.
 - 📱 **On your phone** — an Android app with the bottom tabs you know from other music apps, a mini player and a
   full-screen Now Playing with lyrics. It keeps playing in the background, with controls on the lock screen and in
   notifications, and it runs its own torrent engine, so no computer is needed.

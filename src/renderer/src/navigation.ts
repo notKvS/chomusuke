@@ -13,6 +13,7 @@ export type Page =
   /** The phone's Library tab, drawn by the phone shell; the desktop never goes there. */
   | { kind: 'library' }
   | { kind: 'liked' }
+  | { kind: 'queue' }
   | { kind: 'playlist'; id: string }
   | { kind: 'album'; infoHash: string }
 

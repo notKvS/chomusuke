@@ -21,7 +21,8 @@ test('every settings page belongs to the Settings tab', () => {
     assert.equal(tabOf({ kind: 'settings', section }), 'settings')
 })
 
-test('liked, saved and playlists stay under Library', () => {
+test('queue, liked, saved and playlists stay under Library', () => {
+  assert.equal(tabOf({ kind: 'queue' }), 'library')
   assert.equal(tabOf({ kind: 'liked' }), 'library')
   assert.equal(tabOf({ kind: 'saved' }), 'library')
   assert.equal(tabOf({ kind: 'playlist', id: 'p' }), 'library')

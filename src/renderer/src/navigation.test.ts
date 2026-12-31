@@ -22,6 +22,7 @@ test('samePage compares each kind by what identifies it', () => {
   assert.ok(!samePage({ kind: 'playlist', id: '1' }, { kind: 'playlist', id: '2' }))
   assert.ok(!samePage({ kind: 'settings', section: 'plugins' }, { kind: 'settings', section: 'backup' }))
   assert.ok(!samePage({ kind: 'home' }, { kind: 'explore' }))
+  assert.ok(samePage({ kind: 'queue' }, { kind: 'queue' }))
 })
 
 test('pushing the page already shown changes nothing', () => {
@@ -63,6 +64,7 @@ test('sidebarKey names the entry to highlight', () => {
   assert.equal(sidebarKey(album('abc')), 'abc')
   assert.equal(sidebarKey({ kind: 'playlist', id: '7' }), 'playlist:7')
   assert.equal(sidebarKey({ kind: 'liked' }), 'liked')
+  assert.equal(sidebarKey({ kind: 'queue' }), 'queue')
   assert.equal(sidebarKey({ kind: 'loading' }), '')
   assert.equal(sidebarKey({ kind: 'error', message: 'nope' }), '')
 })

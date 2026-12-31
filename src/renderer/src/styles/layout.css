@@ -14,7 +14,7 @@
     grid-template-columns: var(--sidebar-collapsed-width) minmax(0, 1fr) var(--lyrics-width, 0);
   }
 
-  .app.has-lyrics {
+  .app.has-side-panel {
     --lyrics-width: min(23.75rem, 38vw);
   }
 

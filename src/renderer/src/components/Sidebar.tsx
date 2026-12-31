@@ -15,6 +15,8 @@ interface Props {
   onSettings: () => void
   onLiked: () => void
   likedCount: number
+  onQueue: () => void
+  queueCount: number
   onSaved: () => void
   playlists: Playlist[]
   onOpenPlaylist: (id: string) => void
@@ -39,6 +41,8 @@ export function Sidebar({
   onSettings,
   onLiked,
   likedCount,
+  onQueue,
+  queueCount,
   onSaved,
   playlists,
   onOpenPlaylist,
@@ -80,7 +84,9 @@ export function Sidebar({
           active={active}
           collapsed={collapsed}
           likedCount={likedCount}
+          queueCount={queueCount}
           onLiked={onLiked}
+          onQueue={onQueue}
           onSaved={onSaved}
           onOpen={onOpenPlaylist}
           onCreate={onCreatePlaylist}
@@ -170,7 +176,9 @@ function PlaylistsSection({
   active,
   collapsed,
   likedCount,
+  queueCount,
   onLiked,
+  onQueue,
   onSaved,
   onOpen,
   onCreate
@@ -179,7 +187,9 @@ function PlaylistsSection({
   active: string
   collapsed: boolean
   likedCount: number
+  queueCount: number
   onLiked: () => void
+  onQueue: () => void
   onSaved: () => void
   onOpen: (id: string) => void
   onCreate: (name: string) => Promise<string | undefined>
@@ -230,6 +240,7 @@ function PlaylistsSection({
           {error && <small>{error}</small>}
         </form>
       )}
+      <PlaylistLink icon="queueMusic" name="Queue" count={queueCount} active={active === 'queue'} onClick={onQueue} />
       <PlaylistLink
         icon="thumbUp"
         name="Liked songs"

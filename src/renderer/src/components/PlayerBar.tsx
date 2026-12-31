@@ -24,7 +24,9 @@ interface Props {
   /** Set while a playlist (or the liked list) is playing across albums */
   queue?: { label: string; hasNext: boolean; hasPrev: boolean }
   lyricsOpen: boolean
+  queueOpen: boolean
   onToggleLyrics: () => void
+  onToggleQueue: () => void
   /** Opens Now Playing full screen: from the button, or a click anywhere on the bar that isn't a control. */
   onExpand: () => void
 }
@@ -41,7 +43,9 @@ export function PlayerBar({
   seekThumb,
   queue,
   lyricsOpen,
+  queueOpen,
   onToggleLyrics,
+  onToggleQueue,
   onExpand
 }: Props) {
   const { state, track, audio } = player
@@ -153,6 +157,16 @@ export function PlayerBar({
       </div>
 
       <div className="player__side">
+        <button
+          type="button"
+          className={`icon-button ${queueOpen ? 'is-on' : ''}`}
+          onClick={onToggleQueue}
+          aria-pressed={queueOpen}
+          aria-label="Queue"
+          title="Queue"
+        >
+          <Icon name="queueMusic" size={20} />
+        </button>
         <AddToPlaylist
           playlists={playlists}
           infoHash={state.album.infoHash}

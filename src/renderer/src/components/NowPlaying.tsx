@@ -1,6 +1,7 @@
 import { type CSSProperties, type PointerEvent, useRef, useState } from 'react'
 import { formatTime } from '../format'
 import { usePlaybackTime } from '../playbackTime'
+import { type Queue, queueEdges } from '../queue'
 import { swipeAction } from '../swipe'
 import './NowPlaying.css'
 import type { Appearance } from '../theme/appearance'
@@ -13,6 +14,7 @@ import { Cover } from './Cover'
 import { Icon } from './Icon'
 import { LyricsPanel } from './LyricsPanel'
 import { Marquee } from './Marquee'
+import { QueuePanel } from './QueuePanel'
 import { RateButtons } from './RateButtons'
 import { seekPicture } from './seekThumbs'
 
@@ -23,13 +25,19 @@ interface Props {
   mode: Appearance['mode']
   seekThumb: Appearance['seekThumb']
   /** Set while a playlist (or the liked list) plays across albums: previous/next step through it too. */
-  queue?: { hasNext: boolean; hasPrev: boolean }
+  queue: Queue | null
   /** A window rather than a phone: the poster is a card, and lyrics open beside it instead of in its place. */
   wide?: boolean
   onOpenAlbum: () => void
   /** Held by the shell, so lyrics left open stay open after the screen closes and comes back. */
   lyricsOpen: boolean
+  queueOpen: boolean
   onToggleLyrics: () => void
+  onToggleQueue: () => void
+  onPlayQueueAt: (position: number) => void
+  onMoveQueueItem: (from: number, to: number) => void
+  onRemoveQueueItem: (position: number) => void
+  onClearQueue: () => void
   onClose: () => void
 }
 
@@ -43,7 +51,13 @@ export function NowPlaying({
   wide = false,
   onOpenAlbum,
   lyricsOpen,
+  queueOpen,
   onToggleLyrics,
+  onToggleQueue,
+  onPlayQueueAt,
+  onMoveQueueItem,
+  onRemoveQueueItem,
+  onClearQueue,
   onClose
 }: Props) {
   const { state, track } = player
@@ -56,9 +70,11 @@ export function NowPlaying({
 
   const { duration } = state
   const pct = (value: number) => (duration > 0 ? `${Math.min(100, (value / duration) * 100)}%` : '0%')
-  const hasPrev = state.index > 0 || currentTime > 0 || Boolean(queue?.hasPrev)
-  const hasNext = state.index + 1 < state.album.tracks.length || Boolean(queue?.hasNext)
+  const edges = queue ? queueEdges(queue) : undefined
+  const hasPrev = state.index > 0 || currentTime > 0 || Boolean(edges?.hasPrev)
+  const hasNext = state.index + 1 < state.album.tracks.length || Boolean(edges?.hasNext)
   const picture = seekPicture(seekThumb, state.isPlaying)
+  const sidePanelOpen = lyricsOpen || queueOpen
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, sideways: null }
@@ -87,7 +103,7 @@ export function NowPlaying({
 
   return (
     <div
-      className={`now-playing ${wide ? 'now-playing--wide' : ''} ${tint ? 'has-tint' : ''} ${state.isPlaying ? '' : 'is-paused'} ${lyricsOpen ? 'is-lyrics' : ''}`}
+      className={`now-playing ${wide ? 'now-playing--wide' : ''} ${tint ? 'has-tint' : ''} ${state.isPlaying ? '' : 'is-paused'} ${sidePanelOpen ? 'has-side-panel' : ''}`}
       style={tint ? ({ '--now-playing-from': tint.from, '--now-playing-to': tint.to } as CSSProperties) : undefined}
       role="dialog"
       aria-modal="true"
@@ -114,8 +130,20 @@ export function NowPlaying({
       <div className="now-playing__body">
         <div className="now-playing__main">
           <div className="now-playing__stage">
-            {lyricsOpen && !wide ? (
-              <LyricsPanel player={player} open />
+            {sidePanelOpen && !wide ? (
+              lyricsOpen ? (
+                <LyricsPanel player={player} open />
+              ) : (
+                <QueuePanel
+                  queue={queue}
+                  open
+                  onPlay={onPlayQueueAt}
+                  onMove={onMoveQueueItem}
+                  onRemove={onRemoveQueueItem}
+                  onClear={onClearQueue}
+                  onClose={onToggleQueue}
+                />
+              )
             ) : (
               <div
                 className={`now-playing__swipe ${dragX !== 0 ? 'is-dragging' : ''}`}
@@ -145,6 +173,15 @@ export function NowPlaying({
 
           <div className="now-playing__actions">
             <RateButtons infoHash={state.album.infoHash} track={track} ratings={ratings} size={22} />
+            <button
+              type="button"
+              className={`icon-button ${queueOpen ? 'is-on' : ''}`}
+              onClick={onToggleQueue}
+              aria-pressed={queueOpen}
+              aria-label="Queue"
+            >
+              <Icon name="queueMusic" size={22} />
+            </button>
             <AddToPlaylist
               playlists={playlists}
               infoHash={state.album.infoHash}
@@ -211,9 +248,21 @@ export function NowPlaying({
             </button>
           </div>
         </div>
-        {lyricsOpen && wide && (
+        {sidePanelOpen && wide && (
           <div className="now-playing__side">
-            <LyricsPanel player={player} open />
+            {lyricsOpen ? (
+              <LyricsPanel player={player} open />
+            ) : (
+              <QueuePanel
+                queue={queue}
+                open
+                onPlay={onPlayQueueAt}
+                onMove={onMoveQueueItem}
+                onRemove={onRemoveQueueItem}
+                onClear={onClearQueue}
+                onClose={onToggleQueue}
+              />
+            )}
           </div>
         )}
       </div>

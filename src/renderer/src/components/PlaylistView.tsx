@@ -1,9 +1,12 @@
 import { type FormEvent, useState } from 'react'
 import type { Playlist } from '../../../shared/types'
 import { formatTime, plural } from '../format'
+import type { SongActions, SongTarget } from '../song-actions'
 import type { Playlists } from '../usePlaylists'
+import type { Ratings } from '../useRatings'
 import { Icon } from './Icon'
 import { Sticker } from './mascot/Sticker'
+import { SongActionsMenu, useSongContextMenu } from './SongActionsMenu'
 import './AlbumView.css'
 import './LikedView.css'
 import './PlaylistView.css'
@@ -13,19 +16,24 @@ export function PlaylistView({
   playlists,
   currentSongId,
   onPlay,
-  onDeleted
+  onDeleted,
+  ratings,
+  songActions
 }: {
   playlist: Playlist
   playlists: Playlists
   currentSongId: string | null
   onPlay: (index: number, shuffle?: boolean) => void
   onDeleted: () => void
+  ratings: Ratings
+  songActions: SongActions
 }) {
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState(playlist.name)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const total = playlist.songs.reduce((sum, song) => sum + (song.duration ?? 0), 0)
   const empty = playlist.songs.length === 0
+  const songMenu = useSongContextMenu()
 
   const rename = async (event: FormEvent) => {
     event.preventDefault()
@@ -122,53 +130,85 @@ export function PlaylistView({
         </div>
       ) : (
         <ol className="liked__list">
-          {playlist.songs.map((song, index) => (
-            <li key={song.id} className={`liked-song ${song.id === currentSongId ? 'is-current' : ''}`}>
-              <button
-                type="button"
-                className="liked-song__play"
-                onClick={() => onPlay(index)}
-                title={`Play ${song.title}`}
+          {playlist.songs.map((song, index) => {
+            const target: SongTarget = { kind: 'known', song }
+            const menuEntry = {
+              target,
+              rating: ratings.ratingOf(song.infoHash, song).rating,
+              onPlay: () => onPlay(index),
+              extras: [
+                {
+                  label: 'Remove from playlist',
+                  icon: 'delete' as const,
+                  danger: true,
+                  onSelect: () => void playlists.removeSong(playlist.id, song.id)
+                }
+              ]
+            }
+            return (
+              <li
+                key={song.id}
+                className={`liked-song ${song.id === currentSongId ? 'is-current' : ''}`}
+                onMouseDown={event => songMenu.openOnRightButton(event, menuEntry)}
+                onContextMenu={event => songMenu.open(event, menuEntry)}
               >
-                <span className="playlist__index">{index + 1}</span>
-                <span className="liked-song__text">
-                  <span className="liked-song__title">{song.title}</span>
-                  <span className="liked-song__sub">{[song.artist, song.album].filter(Boolean).join(' · ')}</span>
+                <button
+                  type="button"
+                  className="liked-song__play"
+                  onClick={() => onPlay(index)}
+                  title={`Play ${song.title}`}
+                >
+                  <span className="playlist__index">{index + 1}</span>
+                  <span className="liked-song__text">
+                    <span className="liked-song__title">{song.title}</span>
+                    <span className="liked-song__sub">{[song.artist, song.album].filter(Boolean).join(' · ')}</span>
+                  </span>
+                </button>
+                <span className="liked-song__duration">{song.duration ? formatTime(song.duration) : ''}</span>
+                <span className="playlist__order playlist__direct-action">
+                  <button
+                    type="button"
+                    className="icon-button playlist__direct-action"
+                    aria-label={`Move ${song.title} up`}
+                    disabled={index === 0}
+                    onClick={() => void playlists.move(playlist.id, index, index - 1)}
+                  >
+                    <Icon name="arrowUp" size={20} />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-button"
+                    aria-label={`Move ${song.title} down`}
+                    disabled={index === playlist.songs.length - 1}
+                    onClick={() => void playlists.move(playlist.id, index, index + 1)}
+                  >
+                    <Icon name="arrowDown" size={20} />
+                  </button>
                 </span>
-              </button>
-              <span className="liked-song__duration">{song.duration ? formatTime(song.duration) : ''}</span>
-              <span className="playlist__order">
                 <button
                   type="button"
                   className="icon-button"
-                  aria-label={`Move ${song.title} up`}
-                  disabled={index === 0}
-                  onClick={() => void playlists.move(playlist.id, index, index - 1)}
+                  aria-label={`Remove ${song.title} from the playlist`}
+                  title="Remove from playlist"
+                  onClick={() => void playlists.removeSong(playlist.id, song.id)}
                 >
-                  <Icon name="arrowUp" size={20} />
+                  <Icon name="close" size={18} />
                 </button>
                 <button
                   type="button"
-                  className="icon-button"
-                  aria-label={`Move ${song.title} down`}
-                  disabled={index === playlist.songs.length - 1}
-                  onClick={() => void playlists.move(playlist.id, index, index + 1)}
+                  className="icon-button song-menu-trigger"
+                  aria-label={`More actions for ${song.title}`}
+                  onClick={event => songMenu.open(event, menuEntry)}
                 >
-                  <Icon name="arrowDown" size={20} />
+                  <Icon name="more" size={18} />
                 </button>
-              </span>
-              <button
-                type="button"
-                className="icon-button"
-                aria-label={`Remove ${song.title} from the playlist`}
-                title="Remove from playlist"
-                onClick={() => void playlists.removeSong(playlist.id, song.id)}
-              >
-                <Icon name="close" size={18} />
-              </button>
-            </li>
-          ))}
+              </li>
+            )
+          })}
         </ol>
+      )}
+      {songMenu.menu && (
+        <SongActionsMenu menu={songMenu.menu} actions={songActions} playlists={playlists} onClose={songMenu.close} />
       )}
     </div>
   )

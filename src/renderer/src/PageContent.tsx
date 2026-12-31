@@ -4,11 +4,13 @@ import { ExploreView } from './components/ExploreView'
 import { Home } from './components/Home'
 import { LikedView } from './components/LikedView'
 import { PlaylistView } from './components/PlaylistView'
+import { QueueView } from './components/QueueView'
 import { SavedAlbumsView } from './components/SavedAlbumsView'
 import { type SearchState, SearchView } from './components/SearchView'
 import { SettingsView } from './components/settings/SettingsView'
 import type { SettingsSection, View } from './navigation'
 import type { Queue } from './queue'
+import type { SongActions } from './song-actions'
 import type { AppearanceControls } from './theme/useAppearance'
 import type { Autoplay } from './useAlbumLoader'
 import type { Player } from './usePlayer'
@@ -23,6 +25,7 @@ interface Props {
   queue: Queue | null
   ratings: Ratings
   playlists: Playlists
+  songActions: SongActions
   looks: AppearanceControls
   onOpenAlbum: (infoHash: string, autoplay?: boolean) => void
   onOpenSearchAlbum: (album: SearchAlbum, autoplay: Autoplay) => void
@@ -38,6 +41,10 @@ interface Props {
     start: number,
     options?: { shuffle?: boolean; playlistId?: string }
   ) => void
+  onPlayQueueAt: (position: number) => void
+  onMoveQueueItem: (from: number, to: number) => void
+  onRemoveQueueItem: (position: number) => void
+  onClearQueue: () => void
   onSettings: (section?: SettingsSection) => void
   onManagePlugins: () => void
   onManageCharts: () => void
@@ -65,6 +72,9 @@ export function PageContent(props: Props) {
           onOpenAlbum={props.onOpenSearchAlbum}
           onRetry={() => props.onRetrySearch(view.query)}
           onManagePlugins={props.onManagePlugins}
+          ratings={ratings}
+          playlists={playlists}
+          songActions={props.songActions}
         />
       )
     case 'explore':
@@ -91,6 +101,20 @@ export function PageContent(props: Props) {
           ratings={ratings}
           playlists={playlists}
           onPlay={(songs, index) => props.onStartQueue('Liked songs', songs, index)}
+          songActions={props.songActions}
+        />
+      )
+    case 'queue':
+      return (
+        <QueueView
+          queue={props.queue}
+          ratings={ratings}
+          playlists={playlists}
+          songActions={props.songActions}
+          onPlay={props.onPlayQueueAt}
+          onMove={props.onMoveQueueItem}
+          onRemove={props.onRemoveQueueItem}
+          onClear={props.onClearQueue}
         />
       )
     case 'playlist': {
@@ -107,6 +131,8 @@ export function PageContent(props: Props) {
             props.onStartQueue(playlist.name, playlist.songs, index, { shuffle, playlistId: playlist.id })
           }
           onDeleted={props.onHome}
+          ratings={ratings}
+          songActions={props.songActions}
         />
       ) : (
         <div className="page">
@@ -134,6 +160,7 @@ export function PageContent(props: Props) {
           onToggle={player.toggle}
           ratings={ratings}
           playlists={playlists}
+          songActions={props.songActions}
         />
       ) : null
     }

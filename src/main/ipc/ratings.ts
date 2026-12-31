@@ -12,4 +12,9 @@ export function register(deps: IpcDeps): void {
     assertTrustedSender(event)
     return api.rateTrack(infoHash, key, rating)
   })
+
+  handle('ratings:set-song', (event, song, rating) => {
+    assertTrustedSender(event)
+    return api.rateSong(song, rating)
+  })
 }

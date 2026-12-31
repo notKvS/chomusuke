@@ -300,6 +300,10 @@
     transition: opacity 0.12s;
   }
 
+  .track-actions__more {
+    display: none;
+  }
+
   /* An open add-to-playlist menu sits above the rows below it. */
 
   .track-row:has(.playlist-menu) {
@@ -384,6 +388,14 @@
     /* No hover on a phone: buttons that only appear on hover would be invisible tap targets. */
     .track-row :is(.add-to-playlist__button, .rate__button:not(.is-similar)) {
       opacity: 1;
+    }
+
+    .track-row > .track-actions > :is(.add-to-playlist, .rate) {
+      display: none;
+    }
+
+    .track-actions__more {
+      display: inline-grid;
     }
   }
 }

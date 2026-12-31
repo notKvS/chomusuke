@@ -19,6 +19,11 @@ export function register(deps: IpcDeps): void {
     return api.openSong(song)
   })
 
+  handle('source:song-ref', (event, infoHash, key) => {
+    assertTrustedSender(event)
+    return api.getSongRef(infoHash, key)
+  })
+
   handle('source:open-file', async event => {
     assertTrustedSender(event) // also guarantees mainWindow is set
     const mainWindow = deps.mainWindow()

@@ -6,6 +6,7 @@ import { Particles } from './components/mascot/Particles'
 import { Splash } from './components/mascot/Splash'
 import { NowPlaying } from './components/NowPlaying'
 import { PlayerBar } from './components/PlayerBar'
+import { QueuePanel } from './components/QueuePanel'
 import { Sidebar } from './components/Sidebar'
 import { TopBar } from './components/TopBar'
 import { UpdatePrompt } from './components/UpdatePrompt'
@@ -19,7 +20,7 @@ import { useToast } from './useToast'
 
 export function App() {
   const [toast, setToast] = useToast()
-  const [lyricsOpen, setLyricsOpen] = useState(false)
+  const [sidePanel, setSidePanel] = useState<'lyrics' | 'queue' | null>(null)
   const [nowPlayingOpen, setNowPlayingOpen] = useState(false)
   const [sidebarCollapsed, toggleSidebar] = useSidebarCollapsed()
   const shell = useShell(setToast)
@@ -53,11 +54,15 @@ export function App() {
   )
 
   const playingHash = player.state.album?.infoHash ?? null
+  const lyricsOpen = sidePanel === 'lyrics'
+  const queueOpen = sidePanel === 'queue'
+  const togglePanel = (panel: Exclude<typeof sidePanel, null>) =>
+    setSidePanel(current => (current === panel ? null : panel))
 
   return (
     <ArtistSearchContext.Provider value={shell.searchArtist}>
       <div
-        className={`app ${player.track ? 'has-player' : ''} ${sidebarCollapsed ? 'is-sidebar-collapsed' : ''} ${lyricsOpen && player.track ? 'has-lyrics' : ''}`}
+        className={`app ${player.track ? 'has-player' : ''} ${sidebarCollapsed ? 'is-sidebar-collapsed' : ''} ${sidePanel && player.track ? 'has-side-panel' : ''}`}
       >
         {looks.appearance.particles !== 'off' && (
           <Particles kind={looks.appearance.particles} count={looks.appearance.particleCount} />
@@ -82,6 +87,8 @@ export function App() {
           onSettings={() => goSettings()}
           onLiked={() => goTo({ kind: 'liked' })}
           likedCount={ratings.songs.filter(song => song.rating === 1).length}
+          onQueue={() => goTo({ kind: 'queue' })}
+          queueCount={queue.queue?.items.length ?? 0}
           onSaved={() => goTo({ kind: 'saved' })}
           playlists={playlists.playlists}
           onOpenPlaylist={goPlaylist}
@@ -98,6 +105,7 @@ export function App() {
             queue={queue.queue}
             ratings={ratings}
             playlists={playlists}
+            songActions={shell.songActions}
             looks={looks}
             onOpenAlbum={loader.openLoadedAlbum}
             onOpenSearchAlbum={loader.openSearchAlbum}
@@ -108,6 +116,10 @@ export function App() {
             onRetrySearch={query => void runSearch(query, false)}
             onPlayAlbumAt={queue.playAlbumAt}
             onStartQueue={queue.startQueue}
+            onPlayQueueAt={queue.playAt}
+            onMoveQueueItem={queue.move}
+            onRemoveQueueItem={queue.remove}
+            onClearQueue={queue.clear}
             onSettings={goSettings}
             onManagePlugins={shell.goPlugins}
             onManageCharts={shell.goCharts}
@@ -122,10 +134,21 @@ export function App() {
           seekThumb={looks.appearance.seekThumb}
           queue={queue.queue ? { label: queue.queue.label, ...queueEdges(queue.queue) } : undefined}
           lyricsOpen={lyricsOpen}
-          onToggleLyrics={() => setLyricsOpen(open => !open)}
+          queueOpen={queueOpen}
+          onToggleLyrics={() => togglePanel('lyrics')}
+          onToggleQueue={() => togglePanel('queue')}
           onExpand={() => setNowPlayingOpen(true)}
         />
         <LyricsPanel player={player} open={lyricsOpen} />
+        <QueuePanel
+          queue={queue.queue}
+          open={queueOpen}
+          onPlay={queue.playAt}
+          onMove={queue.move}
+          onRemove={queue.remove}
+          onClear={queue.clear}
+          onClose={() => setSidePanel(null)}
+        />
         {nowPlayingOpen && player.track && (
           <NowPlaying
             wide
@@ -134,13 +157,19 @@ export function App() {
             playlists={playlists}
             mode={looks.shown.mode}
             seekThumb={looks.appearance.seekThumb}
-            queue={queue.queue ? queueEdges(queue.queue) : undefined}
+            queue={queue.queue}
             onOpenAlbum={() => {
               setNowPlayingOpen(false)
               if (playingHash) loader.openAlbum(playingHash)
             }}
             lyricsOpen={lyricsOpen}
-            onToggleLyrics={() => setLyricsOpen(open => !open)}
+            queueOpen={queueOpen}
+            onToggleLyrics={() => togglePanel('lyrics')}
+            onToggleQueue={() => togglePanel('queue')}
+            onPlayQueueAt={queue.playAt}
+            onMoveQueueItem={queue.move}
+            onRemoveQueueItem={queue.remove}
+            onClearQueue={queue.clear}
             onClose={() => setNowPlayingOpen(false)}
           />
         )}

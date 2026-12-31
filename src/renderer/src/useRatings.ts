@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { songFingerprint, songId } from '../../shared/fingerprint'
-import type { RatedSong, Track } from '../../shared/types'
+import type { RatedSong, SongRef, Track } from '../../shared/types'
 
 export interface TrackRating {
   rating: 1 | -1 | 0
@@ -41,9 +41,13 @@ export function useRatings() {
     setSongs(await window.chomusuke.rateTrack(infoHash, key, rating))
   }, [])
 
+  const rateSong = useCallback(async (song: SongRef, rating: 0 | 1 | -1) => {
+    setSongs(await window.chomusuke.rateSong(song, rating))
+  }, [])
+
   const reload = useCallback(async () => setSongs(await window.chomusuke.getRatings()), [])
 
-  return { songs, ratingOf, rate, reload }
+  return { songs, ratingOf, rate, rateSong, reload }
 }
 
 export type Ratings = ReturnType<typeof useRatings>

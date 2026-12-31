@@ -205,8 +205,8 @@
     background: linear-gradient(180deg, rgb(255 255 255 / 0.25), rgb(255 255 255 / 0.6));
   }
 
-  /* Lyrics sit straight on the canvas: no panel, frame or dividing line. */
-  .now-playing .lyrics {
+  /* Lyrics and queue sit straight on the canvas: no panel, frame or dividing line. */
+  .now-playing :is(.lyrics, .queue-panel) {
     flex: 1;
     align-self: stretch;
     margin: 0;
@@ -217,7 +217,7 @@
     box-shadow: none;
   }
 
-  .now-playing .lyrics__head {
+  .now-playing :is(.lyrics__head, .queue-panel__head) {
     border-bottom: 0;
   }
 
@@ -409,7 +409,7 @@
     margin-inline: auto;
   }
 
-  .now-playing--wide.is-lyrics .now-playing__main,
+  .now-playing--wide.has-side-panel .now-playing__main,
   .now-playing--wide .now-playing__side {
     flex: 1 1 50%;
     max-width: none;

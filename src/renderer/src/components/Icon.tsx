@@ -24,6 +24,7 @@ import {
   Menu,
   MicVocal,
   Minus,
+  MoreHorizontal,
   Music,
   Palette,
   PanelLeftClose,
@@ -101,6 +102,7 @@ const ICONS = {
   image: [Image],
   settings: [Settings],
   menu: [Menu],
+  more: [MoreHorizontal],
   lyrics: [MicVocal],
   menuOpen: [PanelLeftClose]
 } satisfies Record<string, [LucideIcon, true?]>

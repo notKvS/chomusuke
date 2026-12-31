@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { SongRef } from '../../shared/types.ts'
-import { type Queue, queueEdges, shuffle, stepQueue } from './queue.ts'
+import { insertQueueItem, moveQueueItem, type Queue, queueEdges, removeQueueItem, shuffle, stepQueue } from './queue.ts'
 
 const queueOf = (length: number, position: number): Queue => ({
   label: 'Test',
@@ -60,8 +60,47 @@ test('stepQueue moves within the queue and stops past either end', () => {
 })
 
 test('queueEdges reports where next and previous can go', () => {
+  assert.deepEqual(queueEdges(queueOf(2, -1)), { hasNext: true, hasPrev: false })
   assert.deepEqual(queueEdges(queueOf(3, 0)), { hasNext: true, hasPrev: false })
   assert.deepEqual(queueEdges(queueOf(3, 1)), { hasNext: true, hasPrev: true })
   assert.deepEqual(queueEdges(queueOf(3, 2)), { hasNext: false, hasPrev: true })
   assert.deepEqual(queueEdges(queueOf(1, 0)), { hasNext: false, hasPrev: false })
+})
+
+test('manual items can be inserted next or at the end', () => {
+  const queue = queueOf(3, 0)
+  const next = { id: 'next' } as SongRef
+  const last = { id: 'last' } as SongRef
+  assert.deepEqual(
+    insertQueueItem(queue, next, 'next').items.map(item => item.id),
+    ['0', 'next', '1', '2']
+  )
+  assert.deepEqual(
+    insertQueueItem(queue, last, 'last').items.map(item => item.id),
+    ['0', '1', '2', 'last']
+  )
+  assert.deepEqual(
+    insertQueueItem(queueOf(0, -1), next, 'next').items.map(item => item.id),
+    ['next']
+  )
+})
+
+test('removing and moving items keeps the current song position aligned', () => {
+  const queue = queueOf(4, 2)
+  const withoutPast = removeQueueItem(queue, 0)
+  assert.equal(withoutPast?.position, 1)
+  assert.deepEqual(
+    withoutPast?.items.map(item => item.id),
+    ['1', '2', '3']
+  )
+  assert.equal(removeQueueItem(queueOf(1, 0), 0), null)
+  assert.equal(removeQueueItem(queue, 99), queue)
+
+  const movedAcrossCurrent = moveQueueItem(queue, 0, 3)
+  assert.equal(movedAcrossCurrent.position, 1)
+  assert.deepEqual(
+    movedAcrossCurrent.items.map(item => item.id),
+    ['1', '2', '3', '0']
+  )
+  assert.equal(moveQueueItem(queue, 1, 1), queue)
 })

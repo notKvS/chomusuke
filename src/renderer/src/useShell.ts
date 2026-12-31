@@ -1,6 +1,9 @@
-import { useCallback, useRef } from 'react'
-import type { SearchSong, Track } from '../../shared/types'
+import { useCallback, useMemo, useRef } from 'react'
+import type { SearchSong, SongRef, Track } from '../../shared/types'
+import { log } from './log'
 import type { SettingsSection } from './navigation'
+import { openFirst } from './open-first'
+import { type SongActions, type SongTarget, songTargetTitle } from './song-actions'
 import { looksLikeSource } from './source'
 import { useAlbumLoader, useLoadedAlbums } from './useAlbumLoader'
 import { useNavigation } from './useNavigation'
@@ -25,8 +28,10 @@ export function useShell(setToast: (message: string | null) => void, createAudio
   const playlists = usePlaylists()
   // The player asks this to go past the end (or start) of the current album; filled in once the queue exists.
   const edgeRef = useRef<(direction: 1 | -1) => boolean>(() => false)
+  const beforeNextRef = useRef<() => boolean>(() => false)
   const onEdge = useCallback((direction: 1 | -1) => edgeRef.current(direction), [])
-  const player = usePlayer(setToast, isDisliked, onEdge, createAudio)
+  const onBeforeNext = useCallback(() => beforeNextRef.current(), [])
+  const player = usePlayer(setToast, isDisliked, onEdge, createAudio, onBeforeNext)
   const { playAt, toggle } = player
   useNowPlaying(player)
   usePlayHistory(player)
@@ -35,6 +40,7 @@ export function useShell(setToast: (message: string | null) => void, createAudio
   const { goTo } = nav
   const loaded = useLoadedAlbums()
   const queue = useQueue({ playAt, addAlbum: loaded.addAlbum, setToast })
+  beforeNextRef.current = () => queue.step(1)
   // What the player has now, for the radio to notice something else started while it was finding a song.
   const playingRef = useRef({ album: player.state.album, index: player.state.index })
   playingRef.current = { album: player.state.album, index: player.state.index }
@@ -72,6 +78,97 @@ export function useShell(setToast: (message: string | null) => void, createAudio
     player.state.album?.infoHash !== undefined &&
     hashFor(song.album.id) === player.state.album.infoHash
 
+  const resolveSongTarget = useCallback(
+    async (target: SongTarget): Promise<SongRef | null> => {
+      if (target.kind === 'known') return target.song
+      if (target.kind === 'loaded') {
+        const song = await window.chomusuke.getSongRef(target.infoHash, target.key)
+        if (!song) setToast(`Couldn’t add “${target.title}” because its source is no longer loaded.`)
+        return song
+      }
+
+      const result = await openFirst(
+        [target.song.album.id, ...(target.song.album.alsoOn ?? [])],
+        id => window.chomusuke.openResult(id),
+        () => true
+      )
+      if (!result.ok) {
+        setToast(result.error)
+        return null
+      }
+      const key = result.startKey ?? target.song.key
+      const track = result.album.tracks.find(item => item.key === key)
+      if (!track) {
+        setToast(`Couldn’t find “${target.song.title}” among that result’s playable tracks.`)
+        return null
+      }
+      loaded.addAlbum({ ...result.album, coverUrl: target.song.album.artwork ?? result.album.coverUrl })
+      const song = await window.chomusuke.getSongRef(result.album.infoHash, track.key)
+      if (!song) {
+        setToast(`Couldn’t remember “${target.song.title}” from that source.`)
+        return null
+      }
+      if (result.notice) setToast(result.notice)
+      return song
+    },
+    [loaded.addAlbum, setToast]
+  )
+
+  const withSong = useCallback(
+    async (target: SongTarget, action: (song: SongRef) => Promise<void>, failure: string): Promise<boolean> => {
+      try {
+        const song = await resolveSongTarget(target)
+        if (!song) return false
+        await action(song)
+        return true
+      } catch (err) {
+        log.error('song action failed:', err)
+        setToast(failure)
+        return false
+      }
+    },
+    [resolveSongTarget, setToast]
+  )
+
+  const songActions = useMemo<SongActions>(
+    () => ({
+      playNext: target =>
+        withSong(
+          target,
+          async song => {
+            await queue.addNext(song, playing())
+            setToast(`“${song.title}” will play next.`)
+          },
+          `Couldn’t queue “${songTargetTitle(target)}”.`
+        ),
+      addToQueue: target =>
+        withSong(
+          target,
+          async song => {
+            await queue.addLast(song, playing())
+            setToast(`Added “${song.title}” to the queue.`)
+          },
+          `Couldn’t add “${songTargetTitle(target)}” to the queue.`
+        ),
+      addToPlaylist: (target, playlistId) =>
+        withSong(
+          target,
+          async song => {
+            await playlists.addSongs(playlistId, [song])
+            setToast(`Added “${song.title}” to the playlist.`)
+          },
+          `Couldn’t add “${songTargetTitle(target)}” to the playlist.`
+        ),
+      rate: (target, rating) =>
+        withSong(
+          target,
+          song => ratings.rateSong(song, rating),
+          `Couldn’t update the rating for “${songTargetTitle(target)}”.`
+        )
+    }),
+    [playlists, queue, ratings, setToast, withSong, playing]
+  )
+
   const goHome = useCallback(() => goTo({ kind: 'home' }), [goTo])
   const goSettings = useCallback((section?: SettingsSection) => goTo({ kind: 'settings', section }), [goTo])
   const goPlugins = useCallback(() => goSettings('plugins'), [goSettings])
@@ -91,6 +188,7 @@ export function useShell(setToast: (message: string | null) => void, createAudio
     searchArtist,
     playSong,
     isSongPlaying,
+    songActions,
     goHome,
     goSettings,
     goPlugins,

@@ -8,6 +8,7 @@ let lastSearchId = 0
 const api: ChomusukeApi = {
   loadSource: (source, hints) => ipcRenderer.invoke('source:load', source, hints),
   openSong: song => ipcRenderer.invoke('source:open-song', song),
+  getSongRef: (infoHash, key) => ipcRenderer.invoke('source:song-ref', infoHash, key),
   openTorrentFile: () => ipcRenderer.invoke('source:open-file'),
   search: (query, onProgress) => {
     if (!onProgress) return ipcRenderer.invoke('search:query', query)
@@ -58,6 +59,7 @@ const api: ChomusukeApi = {
   getRadioSongs: ended => ipcRenderer.invoke('radio:next', ended),
   getRatings: () => ipcRenderer.invoke('ratings:list'),
   rateTrack: (infoHash, key, rating) => ipcRenderer.invoke('ratings:set', infoHash, key, rating),
+  rateSong: (song, rating) => ipcRenderer.invoke('ratings:set-song', song, rating),
   exportBackup: appearance => ipcRenderer.invoke('backup:export', appearance),
   importBackup: () => ipcRenderer.invoke('backup:import'),
   getPlaylists: () => ipcRenderer.invoke('playlists:list'),

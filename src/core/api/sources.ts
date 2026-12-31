@@ -50,7 +50,7 @@ export async function playableToAlbum(
 
 export function createSourcesApi(
   deps: Pick<CoreApiDeps, 'torrents' | 'httpSource' | 'registry' | 'touchAlbum'>
-): Pick<CoreApi, 'loadSource' | 'openSong'> {
+): Pick<CoreApi, 'loadSource' | 'openSong' | 'getSongRef'> {
   const { torrents, touchAlbum } = deps
   // A saved song (a like, a playlist entry): from where it was saved, or else from whatever plugin can play it.
   const songs = new SongResolver(deps.registry, {
@@ -84,6 +84,14 @@ export function createSourcesApi(
       })
       if (!result.ok || !resolved) return result
       return { ...result, startKey: resolved.startKey, ...(resolved.notice ? { notice: resolved.notice } : {}) }
+    },
+
+    getSongRef: async (infoHash: unknown, key: unknown) => {
+      const info =
+        typeof infoHash === 'string' && typeof key === 'string'
+          ? (torrents.songInfo(infoHash, key) ?? deps.httpSource?.songInfo(infoHash, key))
+          : undefined
+      return sanitizeSongRef(info) ?? null
     }
   }
 }
