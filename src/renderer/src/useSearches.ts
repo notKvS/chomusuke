@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { ProviderSection } from '../../shared/types'
 import type { SearchState } from './components/SearchView'
 import type { Page } from './navigation'
 import type { Navigation } from './useNavigation'
@@ -7,13 +8,18 @@ import type { Navigation } from './useNavigation'
 const MAX_CACHED_SEARCHES = 20
 
 /**
- * Sections that had already answered keep their objects when later sources answer, so a section's own state (pages
- * loaded with "Load more") isn't reset each time.
+ * Sections that are unchanged keep their objects when later sources answer, so a section's own state (pages loaded
+ * with "Load more") isn't reset each time. One can still change after answering: a song a source earlier in the
+ * user's order also found moves there (see mergeDuplicateSongs).
  */
 function keepAnswered(prev: SearchState | undefined, next: SearchState): SearchState {
   if (prev?.status !== 'done' || next.status !== 'done') return next
-  const answered = new Map(prev.results.sections.filter(s => !s.pending).map(s => [s.id, s]))
-  return { ...next, results: { ...next.results, sections: next.results.sections.map(s => answered.get(s.id) ?? s) } }
+  const before = new Map(prev.results.sections.map(s => [s.id, s]))
+  const same = (s: ProviderSection) => {
+    const old = before.get(s.id)
+    return old && JSON.stringify(old) === JSON.stringify(s) ? old : s
+  }
+  return { ...next, results: { ...next.results, sections: next.results.sections.map(same) } }
 }
 
 /**

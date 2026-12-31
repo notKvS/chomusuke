@@ -9,6 +9,8 @@ const log = logger('search')
 
 export const MAX_QUERY_LENGTH = 200
 const SHELF_SEARCH_TIMEOUT_MS = 30_000
+/** Home's rows search this many artists at a time, so they don't flood the plugins at launch. */
+const SHELF_SEARCHES_AT_ONCE = 2
 const BAD_QUERY = 'Type a song, album or artist to search for.'
 const validQuery = (raw: unknown): raw is string =>
   typeof raw === 'string' && Boolean(raw.trim()) && raw.length <= MAX_QUERY_LENGTH
@@ -18,6 +20,25 @@ export function createSearchApi(
 ): Pick<CoreApi, 'search' | 'searchShelf' | 'searchMore' | 'openResult' | 'exploreSources' | 'browse'> {
   const { registry, touchAlbum, deviceCountry } = deps
   let activeSearch: AbortController | null = null
+  /** Settles when the search box's search does; Home's rows wait for it, so what you typed goes first. */
+  let searching: Promise<unknown> = Promise.resolve()
+  let shelvesRunning = 0
+  const shelfWaiting: Array<() => void> = []
+
+  /** Waits for a turn among Home's row searches; call the returned function when done. */
+  async function shelfTurn(): Promise<() => void> {
+    while (shelvesRunning >= SHELF_SEARCHES_AT_ONCE) await new Promise<void>(resolve => shelfWaiting.push(resolve))
+    shelvesRunning++
+    let last: Promise<unknown>
+    do {
+      last = searching
+      await last
+    } while (last !== searching)
+    return () => {
+      shelvesRunning--
+      shelfWaiting.shift()?.()
+    }
+  }
 
   return {
     search: async (rawQuery: unknown, onProgress?: (results: SearchResults) => void): Promise<SearchResponse> => {
@@ -26,8 +47,10 @@ export function createSearchApi(
       activeSearch?.abort()
       const controller = new AbortController()
       activeSearch = controller
+      const running = registry.search(rawQuery.trim(), controller.signal, onProgress)
+      searching = running.catch(() => {})
       try {
-        return { ok: true, results: await registry.search(rawQuery.trim(), controller.signal, onProgress) }
+        return { ok: true, results: await running }
       } catch (err) {
         if (controller.signal.aborted) return { ok: false, error: 'Search was replaced by a newer one.' }
         log.error('failed:', err)
@@ -40,6 +63,7 @@ export function createSearchApi(
     // Home's rows search for several artists at once: they neither cancel the search box's search nor each other.
     searchShelf: async (rawQuery: unknown): Promise<SearchResponse> => {
       if (!validQuery(rawQuery)) return { ok: false, error: BAD_QUERY }
+      const done = await shelfTurn()
       try {
         return {
           ok: true,
@@ -48,6 +72,8 @@ export function createSearchApi(
       } catch (err) {
         log.warn('shelf search failed:', err)
         return { ok: false, error: 'Search failed. Check your connection and try again.' }
+      } finally {
+        done()
       }
     },
 

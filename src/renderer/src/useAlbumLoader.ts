@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Album, LoadResult, RecentAlbum, SearchAlbum } from '../../shared/types'
 import { ellipsize } from './format'
 import type { Overlay } from './navigation'
+import { openFirst } from './open-first'
 import { isSingleSong, isSong } from './songs'
 import type { Navigation } from './useNavigation'
 
@@ -157,7 +158,11 @@ export function useAlbumLoader({
       // Short enough for the toast to stay on one line on a phone.
       const title = ellipsize(album.title, 28)
       setToast(album.chart ? `Finding “${title}”…` : `Loading “${title}”…`)
-      void window.chomusuke.openResult(album.id).then(result => {
+      void openFirst(
+        [album.id, ...(album.alsoOn ?? [])],
+        id => window.chomusuke.openResult(id),
+        () => request === playRequest.current
+      ).then(result => {
         if (request !== playRequest.current) return
         if (!result.ok) return setToast(result.error)
         if (result.startKey) startKeys.current.set(album.id, result.startKey)

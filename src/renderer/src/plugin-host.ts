@@ -55,6 +55,7 @@ bridge.onLoad(({ code, hosts }) => {
 bridge.onCall(message => {
   const id = (message as { id?: unknown }).id
   if (!worker || typeof id !== 'number') return
-  outstanding.add(id)
+  // A cancel gets no reply of its own; the call it stops still answers.
+  if ((message as { cancel?: unknown }).cancel !== true) outstanding.add(id)
   worker.postMessage(message)
 })

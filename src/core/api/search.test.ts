@@ -38,3 +38,33 @@ test('exploreSources includes deviceCountry', async () => {
   const api = searchApi({ explore: () => ({ charts: [], canPlay: true }) }, 'in')
   assert.equal((await api.exploreSources()).deviceCountry, 'in')
 })
+
+test('Home’s row searches run two at a time, after the search box’s search', async () => {
+  const started: string[] = []
+  const finish = new Map<string, () => void>()
+  const api = searchApi({
+    search: (query: string) => {
+      started.push(query)
+      return new Promise(resolve => finish.set(query, () => resolve({ query, songs: [], sections: [] })))
+    }
+  })
+  const tick = () => new Promise(resolve => setImmediate(resolve))
+  const typed = api.search('typed')
+  const rows = ['a', 'b', 'c'].map(query => api.searchShelf(query))
+  await tick()
+  assert.deepEqual(started, ['typed'], 'the rows wait for the typed search')
+
+  finish.get('typed')?.()
+  await typed
+  await tick()
+  assert.deepEqual(started, ['typed', 'a', 'b'])
+  finish.get('a')?.()
+  await tick()
+  assert.deepEqual(started, ['typed', 'a', 'b', 'c'])
+  finish.get('b')?.()
+  finish.get('c')?.()
+  assert.deepEqual(
+    (await Promise.all(rows)).map(r => r.ok),
+    [true, true, true]
+  )
+})

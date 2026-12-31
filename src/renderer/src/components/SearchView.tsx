@@ -45,6 +45,15 @@ export function SearchView({ search, isPlaying, onPlaySong, onOpenAlbum, onRetry
   const noSources = results !== null && results.sections.length === 0
   // Results arrive source by source; these haven't answered yet.
   const waitingFor = results?.sections.filter(section => section.pending).map(section => section.name) ?? []
+  // Screen readers hear this twice at most: when the first results show and when every source has answered.
+  const found = results ? results.songs.length + results.sections.reduce((sum, s) => sum + s.albums.length, 0) : 0
+  const status = !results
+    ? ''
+    : waitingFor.length > 0
+      ? found > 0
+        ? 'Results are coming in'
+        : ''
+      : `Search finished: ${plural(found, 'result')}`
 
   // The phone's Search tab opens the page before anything has been typed.
   if (!search.query) {
@@ -62,11 +71,10 @@ export function SearchView({ search, isPlaying, onPlaySong, onOpenAlbum, onRetry
     <div className="page search">
       <h1 className="search__title">Results for “{search.query}”</h1>
 
-      {waitingFor.length > 0 && (
-        <p className="search__waiting" aria-live="polite">
-          Still searching {nameList(waitingFor)}…
-        </p>
-      )}
+      <p className="search__status" role="status">
+        {status}
+      </p>
+      {waitingFor.length > 0 && <p className="search__waiting">Still searching {nameList(waitingFor)}…</p>}
 
       {(search.status === 'loading' || (results && waitingFor.length > 0 && isEmpty(results))) && (
         <div className="song-list" aria-busy="true">

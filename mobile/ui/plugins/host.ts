@@ -104,14 +104,19 @@ export class PhonePluginHost implements PluginRuntime {
         this.pending.delete(id)
         signal?.removeEventListener('abort', onAbort)
       }
+      // Nobody waits for the answer any more: the worker stops the call's downloads (see runner.ts).
+      const cancel = () => frame.post(this.key, { id, cancel: true })
       const onAbort = () => {
         finish()
+        cancel()
         reject(signal?.reason ?? new Error('Aborted'))
       }
       const timer = setTimeout(() => {
         finish()
         reject(new PluginError(`${this.manifest.name} took too long to answer.`))
-        if (method !== 'ping') this.checkStuck(`${method} didn't answer within ${timeoutMs / 1000} s`)
+        if (method === 'ping') return
+        cancel()
+        this.checkStuck(`${method} didn't answer within ${timeoutMs / 1000} s`)
       }, timeoutMs)
       this.pending.set(id, {
         resolve: value => {

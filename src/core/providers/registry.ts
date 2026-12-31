@@ -1,3 +1,4 @@
+import { songFingerprint } from '../../shared/fingerprint.ts'
 import { parseRegion } from '../../shared/regions.ts'
 import type { ExploreOverview, ProviderSection, SearchAlbum, SearchResults, SearchSong } from '../../shared/types.ts'
 import { sha256Hex } from '../hash.ts'
@@ -108,11 +109,7 @@ export class ProviderRegistry {
     }))
     // Songs stay in the providers' order whatever order they answer in.
     const songsOf: SearchSong[][] = providers.map(() => [])
-    const snapshot = (): SearchResults => ({
-      query,
-      songs: songsOf.flat(),
-      sections: sections.map(section => ({ ...section }))
-    })
+    const snapshot = (): SearchResults => ({ query, songs: songsOf.flat(), sections: mergeDuplicateSongs(sections) })
 
     await Promise.all(
       providers.map(async (provider, index) => {
@@ -418,6 +415,30 @@ export class ProviderRegistry {
     const { ref: _locator, ...shown } = album
     return { id, provider: provider.id, ...shown }
   }
+}
+
+/**
+ * The same song from several stream sources (one title and artist) is shown once, by the first source in the user's
+ * order; the others go on its `alsoOn`, to play from when it fails. Albums are never merged: releases differ.
+ */
+export function mergeDuplicateSongs(sections: ProviderSection[]): ProviderSection[] {
+  const shown = new Map<string, SearchAlbum>()
+  return sections.map(section => {
+    const albums: SearchAlbum[] = []
+    for (const album of section.albums) {
+      const print = album.kind === 'song' ? songFingerprint(album.title, album.artist) : undefined
+      const first = print === undefined ? undefined : shown.get(print)
+      if (first) {
+        first.alsoOn = [...(first.alsoOn ?? []), album.id]
+        continue
+      }
+      // A copy: the same album is merged again, from scratch, in the next snapshot.
+      const copy = { ...album }
+      if (print !== undefined) shown.set(print, copy)
+      albums.push(copy)
+    }
+    return { ...section, albums }
+  })
 }
 
 async function timed<T>(what: string, call: () => Promise<T>): Promise<T> {

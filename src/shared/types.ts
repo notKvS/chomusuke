@@ -251,6 +251,11 @@ export interface SearchAlbum {
   chart?: 'album' | 'song'
   /** A single song: it plays where the listener is, with no album page. */
   kind?: 'song'
+  /**
+   * Search only: the same song from other sources (their result ids, in the user's order). It is shown once, and
+   * these are tried in turn when it fails to open.
+   */
+  alsoOn?: string[]
 }
 
 export interface SearchSong {

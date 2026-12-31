@@ -511,3 +511,37 @@ test('song providers are told apart by how they deliver, charts are left out, an
   assert.equal(registry.provider('plugin-chart'), undefined)
   assert.equal(registry.provider('gone'), undefined)
 })
+
+test('the same song from several stream sources shows once, from the first source, with the others to fall back on', async () => {
+  const song = (ref: string, title: string, artist: string): ProviderAlbum => ({ ref, title, artist, kind: 'song' })
+  const saavn = fakeProvider('saavn', {
+    search: async () => ({
+      albums: [song('js', 'Get Lucky', 'Daft Punk'), song('js-2', 'Instant Crush', 'Daft Punk')],
+      songs: []
+    })
+  })
+  const registry = new ProviderRegistry()
+  registry.setProviders([
+    fakeProvider('youtube', {
+      search: async () => ({ albums: [song('yt', 'Get Lucky (feat. Pharrell Williams)', 'Daft Punk')], songs: [] })
+    }),
+    saavn,
+    // Albums are releases, never merged.
+    fakeProvider('archive', { search: async () => ({ albums: [album('rip', 'Get Lucky')], songs: [] }) })
+  ])
+  const [youtube, fromSaavn, archive] = (await registry.search('get lucky', new AbortController().signal)).sections
+
+  assert.deepEqual(
+    youtube.albums.map(a => a.title),
+    ['Get Lucky (feat. Pharrell Williams)']
+  )
+  assert.deepEqual(
+    fromSaavn.albums.map(a => a.title),
+    ['Instant Crush']
+  )
+  assert.equal(archive.albums.length, 1)
+  const [fallback] = youtube.albums[0].alsoOn ?? []
+  assert.match(fallback, /^saavn:[a-f0-9]{24}$/)
+  await registry.open(fallback)
+  assert.deepEqual(saavn.opened, ['js'])
+})

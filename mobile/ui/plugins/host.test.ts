@@ -512,3 +512,13 @@ test('only session plugins keep cookies', async () => {
     await call
   }
 })
+
+test('an aborted call tells the worker, so it stops the call’s downloads', async () => {
+  const { host, posts, load } = setup()
+  const controller = new AbortController()
+  const call = host.call('search', { query: 'x' }, controller.signal)
+  await load()
+  controller.abort()
+  await assert.rejects(call)
+  assert.deepEqual(posts.at(-1), { key: KEY, message: { id: 1, cancel: true } })
+})
