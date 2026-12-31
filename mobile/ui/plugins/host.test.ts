@@ -214,10 +214,10 @@ test('an aborted fetch aborts the proxy request and gets no reply', async () => 
   await call
 })
 
-test('a call that doesn’t answer in time stops the worker and aborts its requests', async () => {
+test('a call that doesn’t answer in time, from a worker that doesn’t answer a ping either, stops it', async () => {
   mock.timers.enable({ apis: ['setTimeout'] })
   const proxy = fakeProxy(() => new Promise<PluginResponse>(() => {}))
-  const { host, starts, stops, load } = setup(proxy)
+  const { host, starts, posts, stops, load } = setup(proxy)
   const call = host.call('search', {})
   await load()
   host.receive({ fetch: 3, request: request() })
@@ -230,7 +230,12 @@ test('a call that doesn’t answer in time stops the worker and aborts its reque
   )
   mock.timers.tick(20_000)
   await outcome
+  await settle()
+  assert.deepEqual(stops, [], 'not stopped before the ping')
+  assert.deepEqual(posts.at(-1), { key: KEY, message: { id: 2, method: 'ping', args: undefined } })
 
+  mock.timers.tick(3000)
+  await settle()
   assert.deepEqual(stops, [KEY])
   assert.equal(proxy.seen[0].signal.aborted, true)
 
@@ -239,8 +244,41 @@ test('a call that doesn’t answer in time stops the worker and aborts its reque
   assert.equal(starts.length, 2, 'the next call starts a new worker')
   host.receive({ id: 0, ok: true })
   await settle()
-  host.receive({ id: 2, ok: true, value: 'fresh' })
+  host.receive({ id: 3, ok: true, value: 'fresh' })
   assert.equal(await next, 'fresh')
+})
+
+test('a slow call fails on its own, and a worker that still answers keeps running', async () => {
+  mock.timers.enable({ apis: ['setTimeout'] })
+  const { host, starts, posts, stops, load } = setup()
+  const call = host.call('search', {})
+  await load()
+  const outcome = assert.rejects(call, /took too long/)
+  mock.timers.tick(20_000)
+  await outcome
+  await settle()
+  host.receive({ id: 2, ok: true, value: true })
+  mock.timers.tick(3000)
+  await settle()
+  assert.deepEqual(stops, [])
+
+  const next = host.call('search', {})
+  await settle()
+  assert.equal(starts.length, 1, 'the same worker answers the next call')
+  assert.deepEqual(posts.at(-1), { key: KEY, message: { id: 3, method: 'search', args: {} } })
+  host.receive({ id: 3, ok: true, value: 'warm' })
+  assert.equal(await next, 'warm')
+})
+
+test('warm starts the worker ahead of the first call', async () => {
+  const { host, starts, load } = setup()
+  const warming = host.warm()
+  await load()
+  await warming
+  assert.equal(starts.length, 1)
+  host.dispose()
+  await host.warm()
+  assert.equal(starts.length, 1, 'a disposed host stays stopped')
 })
 
 test('a worker that does not start in 15 s fails the call', async () => {

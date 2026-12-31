@@ -125,6 +125,35 @@ test('a replaced search reports nothing more', async () => {
   assert.equal(reported, 0)
 })
 
+test('a provider’s answer to a query is reused for a while; failures and changed providers ask again', async () => {
+  let searches = 0
+  let fail = true
+  const registry = new ProviderRegistry()
+  const archive = fakeProvider('archive', {
+    search: async () => {
+      searches++
+      if (fail) throw new Error('down')
+      return { albums: [album('flac', 'Lady Gaga - Mayhem (2025) [FLAC]')], songs: [] }
+    }
+  })
+  registry.setProviders([archive])
+  const signal = new AbortController().signal
+  await registry.search('Lady Gaga Mayhem', signal)
+  fail = false
+  await registry.search('Lady Gaga Mayhem', signal)
+  await registry.search('lady gaga mayhem', signal)
+  assert.equal(searches, 2, 'the failure was asked again, the answer was reused')
+
+  // A chart entry asking the same thing gets the same answer.
+  await registry.findRelease({ kind: 'album', title: 'Mayhem', artist: 'Lady Gaga' })
+  assert.equal(searches, 2)
+  assert.deepEqual(archive.opened, ['flac'])
+
+  registry.setProviders([archive])
+  await registry.search('Lady Gaga Mayhem', signal)
+  assert.equal(searches, 3)
+})
+
 test('results from removed providers can no longer be opened', async () => {
   const registry = new ProviderRegistry()
   registry.setProviders([fakeProvider('torznab-1')])
@@ -287,8 +316,8 @@ test('findRelease searches the torrent providers and opens the best match', asyn
     artist: 'Lady Gaga',
     album: 'Mayhem'
   })
-  // Every query goes out at once.
-  assert.deepEqual(queries.slice(1), ['Lady Gaga Abracadabra', 'Lady Gaga Mayhem'])
+  // The album's query was answered moments ago, so only the song's goes out.
+  assert.deepEqual(queries.slice(1), ['Lady Gaga Abracadabra'])
   assert.deepEqual(tracker.opened, ['flac', 'flac'])
   assert.deepEqual(forSong.startAt, { title: 'Abracadabra', artist: 'Lady Gaga' })
 })

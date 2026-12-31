@@ -18,6 +18,8 @@ export interface PluginFrameLike {
 
 const START_TIMEOUT_MS = 15_000
 const CALL_TIMEOUT_MS = 20_000
+/** A worker that doesn't answer a ping this fast after a call timed out is stuck, not waiting on the network. */
+const PING_TIMEOUT_MS = 3000
 const MAX_REPLY_CHARS = 1_000_000
 const MAX_ERROR = 300
 
@@ -40,8 +42,9 @@ interface Pending {
 }
 
 /**
- * Runs one plugin in a worker. Started on the first call; a call that doesn't answer in time stops the worker (so
- * runaway code can't spin forever) and the next call starts it again.
+ * Runs one plugin in a worker. Started on the first call (or warmed ahead of it). A call that doesn't answer in time
+ * fails on its own; the worker is only stopped (so runaway code can't spin forever) when it doesn't answer a ping
+ * either, and the next call starts it again.
  */
 export class PhonePluginHost implements PluginRuntime {
   readonly key: string
@@ -59,6 +62,8 @@ export class PhonePluginHost implements PluginRuntime {
   private nextId = 1
   private readonly pending = new Map<number, Pending>()
   private readonly fetches = new Map<number, AbortController>()
+  /** Set while a ping checks whether the worker is stuck. */
+  private checking = false
 
   constructor(
     manifest: PluginManifest,
@@ -72,7 +77,21 @@ export class PhonePluginHost implements PluginRuntime {
     this.key = `${manifest.id}-${codeSha256.slice(0, 12)}`
   }
 
-  async call(method: PluginMethod, args: unknown, signal?: AbortSignal): Promise<unknown> {
+  call(method: PluginMethod, args: unknown, signal?: AbortSignal): Promise<unknown> {
+    return this.request(method, args, CALL_TIMEOUT_MS, signal)
+  }
+
+  async warm(): Promise<void> {
+    if (this.disposed) return
+    await this.start()
+  }
+
+  private async request(
+    method: PluginMethod | 'ping',
+    args: unknown,
+    timeoutMs: number,
+    signal?: AbortSignal
+  ): Promise<unknown> {
     // A worker started now would sit under a key nothing routes to, and its start timeout could stop a newer host's.
     if (this.disposed) throw new PluginError(`${this.manifest.name} stopped.`)
     await this.start()
@@ -92,9 +111,8 @@ export class PhonePluginHost implements PluginRuntime {
       const timer = setTimeout(() => {
         finish()
         reject(new PluginError(`${this.manifest.name} took too long to answer.`))
-        // A worker stuck in a loop would burn a core forever; stop it (the next call starts a new one).
-        this.stop(`${method} didn't answer within ${CALL_TIMEOUT_MS / 1000} s`)
-      }, CALL_TIMEOUT_MS)
+        if (method !== 'ping') this.checkStuck(`${method} didn't answer within ${timeoutMs / 1000} s`)
+      }, timeoutMs)
       this.pending.set(id, {
         resolve: value => {
           finish()
@@ -110,6 +128,27 @@ export class PhonePluginHost implements PluginRuntime {
       signal?.addEventListener('abort', onAbort, { once: true })
       frame.post(this.key, { id, method, args })
     })
+  }
+
+  /**
+   * After a call timed out: a worker stuck in a loop would burn a core forever, so it is stopped when it doesn't
+   * answer a ping either. One that only waits on a slow site keeps running, warm for the next call.
+   */
+  private checkStuck(reason: string): void {
+    const run = this.run
+    // Nothing to check when it was already stopped; a ping would only start it again.
+    if (this.checking || !run) return
+    this.checking = true
+    void this.request('ping', undefined, PING_TIMEOUT_MS).then(
+      () => {
+        this.checking = false
+      },
+      () => {
+        this.checking = false
+        // A worker started since then is a new one; it isn't the one that got stuck.
+        if (this.run === run) this.stop(`${reason}, and it no longer answers`)
+      }
+    )
   }
 
   /** The shape is checked: the sender is untrusted code. */

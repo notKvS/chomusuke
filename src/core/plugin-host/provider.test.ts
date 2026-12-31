@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { TorrentPlayable } from '../providers/types.ts'
 import { parseRepository } from './manifest.ts'
-import { createPluginProvider, type PluginRuntime, testPlugin } from './provider.ts'
+import { createPluginProvider, type PluginRuntime, testPlugin, warmPlugins } from './provider.ts'
 
 const [manifest] = parseRepository(
   [
@@ -237,4 +237,19 @@ test('a plugin that needs details says so instead of running without them', asyn
   const provider = createPluginProvider(asking, runtime, complete)
   await provider.search('adele', signal)
   assert.deepEqual(runtime.calls[0], ['search', { query: 'adele', page: 1, options: complete }])
+})
+
+test('warmPlugins starts the sandboxes one at a time and carries on past one that fails', async () => {
+  const log: string[] = []
+  const runtime = (name: string, fails = false): PluginRuntime => ({
+    call: async () => undefined,
+    warm: async () => {
+      log.push(`start ${name}`)
+      await new Promise(resolve => setImmediate(resolve))
+      if (fails) throw new Error('no')
+      log.push(`running ${name}`)
+    }
+  })
+  await warmPlugins([runtime('a', true), { call: async () => undefined }, runtime('b')], 0)
+  assert.deepEqual(log, ['start a', 'start b', 'running b'])
 })

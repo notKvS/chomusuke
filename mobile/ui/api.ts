@@ -8,6 +8,7 @@ import { logger } from '../../src/core/log.ts'
 import { platformFetch } from '../../src/core/platform.ts'
 import { PlaylistStore } from '../../src/core/playlists.ts'
 import { BUNDLED_REPOSITORY, bundledPlugins } from '../../src/core/plugin-host/bundled.ts'
+import { warmPlugins } from '../../src/core/plugin-host/provider.ts'
 import { buildProviders } from '../../src/core/providers/build.ts'
 import { CoverFinder } from '../../src/core/providers/covers.ts'
 import { ProviderRegistry } from '../../src/core/providers/registry.ts'
@@ -100,6 +101,11 @@ export async function createPhoneApi({
           })
         )
         plugins.retain(new Set(enabled.flatMap(p => (p.type === 'plugin' ? [`plugin-${p.manifest.id}`] : []))))
+        void warmPlugins(
+          enabled.flatMap(p =>
+            p.type === 'plugin' && p.manifest.type !== 'chart' ? [pluginRuntime(p.manifest, p.code, p.codeSha256)] : []
+          )
+        )
       }
 
   const core = createCoreApi({

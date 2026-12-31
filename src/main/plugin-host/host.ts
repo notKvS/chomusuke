@@ -27,6 +27,8 @@ export interface HostPage {
 
 const START_TIMEOUT_MS = 15_000
 const CALL_TIMEOUT_MS = 20_000
+/** A worker that doesn't answer a ping this fast after a call timed out is stuck, not waiting on the network. */
+const PING_TIMEOUT_MS = 3000
 const MAX_ERROR = 300
 /** Longest plugin console message kept in the log. */
 const MAX_CONSOLE = 1000
@@ -128,8 +130,9 @@ interface Pending {
 
 /**
  * Runs one plugin in a hidden, sandboxed window with an in-memory session that can only reach the plugin's
- * declared hosts over https. Started on the first call; a call that doesn't answer in time tears the window down
- * (stopping runaway code) and the next call starts it again.
+ * declared hosts over https. Started on the first call (or warmed ahead of it). A call that doesn't answer in time
+ * fails on its own; the window is only torn down (stopping runaway code) when the worker doesn't answer a ping either,
+ * and the next call starts it again.
  */
 export class PluginHost implements PluginRuntime {
   private readonly manifest: PluginManifest
@@ -142,6 +145,8 @@ export class PluginHost implements PluginRuntime {
   private onLoaded: { resolve: () => void; reject: (error: Error) => void } | null = null
   private nextId = 1
   private readonly pending = new Map<number, Pending>()
+  /** Set while a ping checks whether the worker is stuck. */
+  private checking = false
   /** Cookies for plugins that sign in (or whose site's bot check the user passed); null for the rest, which keep none. */
   private jar: CookieJar | null
 
@@ -158,7 +163,20 @@ export class PluginHost implements PluginRuntime {
     return `plugin-${this.manifest.id}-${this.codeSha256.slice(0, 12)}`
   }
 
-  async call(method: PluginMethod, args: unknown, signal?: AbortSignal): Promise<unknown> {
+  call(method: PluginMethod, args: unknown, signal?: AbortSignal): Promise<unknown> {
+    return this.request(method, args, CALL_TIMEOUT_MS, signal)
+  }
+
+  async warm(): Promise<void> {
+    await this.start()
+  }
+
+  private async request(
+    method: PluginMethod | 'ping',
+    args: unknown,
+    timeoutMs: number,
+    signal?: AbortSignal
+  ): Promise<unknown> {
     await this.start()
     const contents = this.window?.webContents
     if (!contents || contents.isDestroyed()) throw new PluginError(`${this.manifest.name} isn't running.`)
@@ -176,9 +194,8 @@ export class PluginHost implements PluginRuntime {
       const timer = setTimeout(() => {
         finish()
         reject(new PluginError(`${this.manifest.name} took too long to answer.`))
-        // A worker stuck in a loop would burn a core forever; tear the sandbox down (the next call restarts it).
-        this.dispose(`${method} didn't answer within ${CALL_TIMEOUT_MS / 1000} s`)
-      }, CALL_TIMEOUT_MS)
+        if (method !== 'ping') this.checkStuck(`${method} didn't answer within ${timeoutMs / 1000} s`)
+      }, timeoutMs)
       this.pending.set(id, {
         resolve: value => {
           finish()
@@ -193,6 +210,27 @@ export class PluginHost implements PluginRuntime {
       signal?.addEventListener('abort', onAbort, { once: true })
       contents.send('ext:call', { id, method, args })
     })
+  }
+
+  /**
+   * After a call timed out: a worker stuck in a loop would burn a core forever, so the sandbox is torn down when it
+   * doesn't answer a ping either. One that only waits on a slow site keeps running, warm for the next call.
+   */
+  private checkStuck(reason: string): void {
+    const run = this.started
+    // Nothing to check when it was already stopped; a ping would only start it again.
+    if (this.checking || !run) return
+    this.checking = true
+    void this.request('ping', undefined, PING_TIMEOUT_MS).then(
+      () => {
+        this.checking = false
+      },
+      () => {
+        this.checking = false
+        // A sandbox started since then is a new one; it isn't the one that got stuck.
+        if (this.started === run) this.dispose(`${reason}, and it no longer answers`)
+      }
+    )
   }
 
   /** Handles a message from this plugin's window. Shape is validated: the sender is untrusted code's host. */

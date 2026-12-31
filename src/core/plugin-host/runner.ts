@@ -17,6 +17,8 @@ try {
 }
 self.onmessage = async ({ data }) => {
   const { id, method, args } = data
+  // Answered only while the worker's event loop is free: a host asks this to tell slow requests from a stuck loop.
+  if (method === 'ping') return send({ id, ok: true, value: true })
   try {
     if (method === 'test' && typeof plugin.test !== 'function') return send({ id, ok: true, value: true })
     if (typeof plugin[method] !== 'function') throw new Error(method + '() is not supported.')

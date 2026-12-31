@@ -18,6 +18,11 @@ import type { MusicProvider, Playable, ProviderAlbum, ProviderResults } from './
 const log = logger('search')
 
 const PROVIDER_TIMEOUT_MS = 25_000
+/** A search waits this long for each provider: results arrive as they come, so this only bounds the slow ones. */
+const SEARCH_TIMEOUT_MS = 12_000
+/** How long a provider's answer to a query is reused: searching again, or a chart entry asking the same thing. */
+const SEARCH_CACHE_MS = 10 * 60_000
+const MAX_SEARCH_CACHE = 300
 const COVERS_TIMEOUT_MS = 8000
 const MAX_REMEMBERED_RESULTS = 5000
 const RESULT_ID = /^[a-z0-9-]{1,40}:[a-f0-9]{24}$/
@@ -46,6 +51,7 @@ export class ProviderRegistry {
   private providers: MusicProvider[] = []
   private readonly results = new Map<string, { provider: MusicProvider; album: ProviderAlbum }>()
   private readonly browsed = new Map<string, { at: number; section: ProviderSection }>()
+  private readonly searched = new Map<string, { at: number; results: ProviderResults }>()
 
   private readonly fillCovers?: CoverFill
 
@@ -70,6 +76,8 @@ export class ProviderRegistry {
   setProviders(providers: MusicProvider[]): void {
     this.providers = providers
     this.browsed.clear()
+    // Options or code may have changed: a provider's earlier answers aren't its answers now.
+    this.searched.clear()
     // Results from providers that were removed or reconfigured can no longer be opened.
     for (const [id, entry] of this.results) {
       if (entry.provider !== this.suggestions && !providers.includes(entry.provider)) this.results.delete(id)
@@ -110,9 +118,7 @@ export class ProviderRegistry {
       providers.map(async (provider, index) => {
         const section: ProviderSection = { id: provider.id, name: provider.name, layout: provider.layout, albums: [] }
         try {
-          const found = await timed(`search ${provider.id}`, () =>
-            provider.search(query, AbortSignal.any([signal, AbortSignal.timeout(PROVIDER_TIMEOUT_MS)]))
-          )
+          const found = await timed(`search ${provider.id}`, () => this.searchOne(provider, query, signal))
           if (found.albums.length === 0 && found.songs.length === 0) {
             log.warn(`${provider.name} (${provider.id}) returned no results for “${query}”`)
           }
@@ -242,7 +248,7 @@ export class ProviderRegistry {
     if (typeof query !== 'string' || !query.trim()) throw new SourceError('Search again to see more.')
     const pageNumber = validPage(page)
     return this.section(provider, `search ${provider.id} “${query.trim()}” page ${pageNumber}`, () =>
-      provider.search(query.trim(), AbortSignal.any([signal, AbortSignal.timeout(PROVIDER_TIMEOUT_MS)]), pageNumber)
+      provider.search(query.trim(), AbortSignal.any([signal, AbortSignal.timeout(SEARCH_TIMEOUT_MS)]), pageNumber)
     )
   }
 
@@ -300,7 +306,6 @@ export class ProviderRegistry {
     const queries = chartQueries(wanted)
     const stop = new AbortController()
     const searching = signal ? AbortSignal.any([signal, stop.signal]) : stop.signal
-    const timeout = AbortSignal.timeout(PROVIDER_TIMEOUT_MS)
     const found: Candidate[] = []
     const seen = new Set<string>()
     // Every query on every provider at once, judged as each answers: a slow provider doesn't hold up a match
@@ -315,8 +320,7 @@ export class ProviderRegistry {
       if (pending === 0) done()
       for (const query of queries) {
         for (const provider of providers) {
-          void provider
-            .search(query, AbortSignal.any([searching, timeout]))
+          void this.searchOne(provider, query, searching)
             .then(
               results => {
                 for (const album of [...results.albums, ...results.songs.map(song => song.album)]) {
@@ -379,6 +383,19 @@ export class ProviderRegistry {
         ? `Found ${what}, but couldn’t open it. Try again later.`
         : `Couldn’t find ${what} on your plugins. Turn on more in Settings → Plugins, or search for it.`
     )
+  }
+
+  /** One provider's first page for a query, from the cache when it answered the same query lately. */
+  private async searchOne(provider: MusicProvider, query: string, signal: AbortSignal): Promise<ProviderResults> {
+    const key = `${provider.id}\n${query.toLowerCase()}`
+    const cached = this.searched.get(key)
+    if (cached && Date.now() - cached.at < SEARCH_CACHE_MS) return cached.results
+    const results = await provider.search(query, AbortSignal.any([signal, AbortSignal.timeout(SEARCH_TIMEOUT_MS)]))
+    // Only answers are kept: a failure is tried again next time.
+    this.searched.delete(key)
+    this.searched.set(key, { at: Date.now(), results })
+    if (this.searched.size > MAX_SEARCH_CACHE) this.searched.delete(this.searched.keys().next().value as string)
+    return results
   }
 
   private torrentProviders(): MusicProvider[] {

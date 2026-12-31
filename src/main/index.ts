@@ -7,6 +7,7 @@ import { PlayHistory } from '../core/history.ts'
 import { PlaylistStore } from '../core/playlists.ts'
 import { BUNDLED_REPOSITORY, bundledPlugins } from '../core/plugin-host/bundled.ts'
 import type { PluginManifest } from '../core/plugin-host/manifest.ts'
+import { warmPlugins } from '../core/plugin-host/provider.ts'
 import { buildProviders } from '../core/providers/build.ts'
 import { CoverFinder } from '../core/providers/covers.ts'
 import { ProviderRegistry } from '../core/providers/registry.ts'
@@ -210,6 +211,11 @@ function registerIpc(
       })
     )
     disposeUnusedHosts(new Set(enabled.flatMap(p => (p.type === 'plugin' ? [p.manifest.id] : []))))
+    void warmPlugins(
+      enabled.flatMap(p =>
+        p.type === 'plugin' && p.manifest.type !== 'chart' ? [pluginRuntime(p.manifest, p.code, p.codeSha256)] : []
+      )
+    )
   }
   const api = createCoreApi({
     torrents,

@@ -23,6 +23,20 @@ export type PluginMethod = 'test' | 'search' | 'browse' | 'open'
 /** Runs a plugin's code (in production: a sandboxed worker, see host.ts). */
 export interface PluginRuntime {
   call(method: PluginMethod, args: unknown, signal?: AbortSignal): Promise<unknown>
+  /** Starts the sandbox ahead of the first call; resolves when it runs, rejects if it can't start. */
+  warm?(): Promise<void>
+}
+
+/** How long after the providers are (re)built their sandboxes start warming, so the app's own start comes first. */
+const WARM_DELAY_MS = 2000
+
+/**
+ * Starts the sandboxes of the plugins that search (charts are only browsed) one after another, so the first search
+ * doesn't wait for them to start. One at a time: each desktop sandbox is a renderer process of its own.
+ */
+export async function warmPlugins(runtimes: PluginRuntime[], delayMs = WARM_DELAY_MS): Promise<void> {
+  await new Promise(resolve => setTimeout(resolve, delayMs))
+  for (const runtime of runtimes) await runtime.warm?.().catch(() => {})
 }
 
 /** Finds a chart entry on the torrent providers and opens it (ProviderRegistry.findRelease). */
