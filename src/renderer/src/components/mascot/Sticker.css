@@ -69,6 +69,22 @@
     color: var(--text-2);
   }
 
+  .sticker--stacked .sticker__stage {
+    flex-direction: column;
+  }
+
+  .sticker--stacked .sticker__bubble {
+    border-radius: 1.125rem;
+  }
+
+  /* The tail points up at the art. */
+  .sticker--stacked .sticker__bubble::before {
+    top: -0.4375rem;
+    bottom: auto;
+    left: calc(50% - 0.4375rem);
+    transform: rotate(135deg);
+  }
+
   .library__empty .sticker {
     align-items: flex-start;
     text-align: left;

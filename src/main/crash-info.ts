@@ -15,5 +15,11 @@ const WHAT: Record<CrashKind, string> = {
   'window-error': 'The app’s window ran into an error it couldn’t recover from.'
 }
 
-export const crashDetail = (kind: CrashKind): string =>
-  `${WHAT[kind]}\n\nSending the developer the log helps fix it. It shows what the app was doing, never passwords or API keys. “Share with developer” saves the log as a file you can send on, then restarts the app.`
+/** What went wrong, in a sentence. */
+export const crashWhat = (kind: CrashKind): string => WHAT[kind]
+
+/** What sharing the log does; the crash screen and the fallback dialog both say it. */
+export const SHARE_NOTE =
+  'Sending the developer the log helps fix it. It shows what the app was doing, never passwords or API keys. “Share with developer” saves the log as a file you can send on, then closes the app.'
+
+export const crashDetail = (kind: CrashKind): string => `${WHAT[kind]}\n\n${SHARE_NOTE}`
