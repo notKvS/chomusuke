@@ -13,6 +13,7 @@ import { UpdatePrompt } from './components/UpdatePrompt'
 import { sidebarKey } from './navigation'
 import { PageContent } from './PageContent'
 import { queueEdges } from './queue'
+import { seekKeyDelta, seekStep } from './seek-step'
 import { useAppearance } from './theme/useAppearance'
 import { useAutoBackup } from './useAutoBackup'
 import { useShell } from './useShell'
@@ -29,7 +30,7 @@ export function App() {
   // Decided once at launch: turning the setting on later shouldn't replay the splash.
   const [showSplash] = useState(looks.appearance.splash)
   const { ratings, playlists, player, nav, loaded, queue, loader, searches, runSearch, goHome, goSettings } = shell
-  const { toggle } = player
+  const { toggle, seek, audio, next, prev } = player
   const { view, goTo } = nav
   useAutoBackup(looks.appearance)
 
@@ -37,13 +38,32 @@ export function App() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setNowPlayingOpen(false)
       const target = e.target as HTMLElement
+      const delta = seekKeyDelta(e, seekStep())
+      if (delta !== null) {
+        // Fields, sliders, menus and lists use the arrows themselves.
+        if (target.closest('input, textarea, select, [role="menu"], [role="listbox"], [role="slider"]')) return
+        if (!Number.isFinite(audio.duration)) return
+        e.preventDefault()
+        seek(audio.currentTime + delta)
+        return
+      }
       if (e.code !== 'Space' || target.closest('input, button, textarea')) return
       e.preventDefault()
       toggle()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [toggle])
+  }, [toggle, seek, audio])
+
+  useEffect(
+    () =>
+      window.chomusuke.onTrayCommand(command => {
+        if (command === 'toggle') toggle()
+        else if (command === 'next') next()
+        else prev()
+      }),
+    [toggle, next, prev]
+  )
 
   const goPlaylist = useCallback((id: string) => goTo({ kind: 'playlist', id }), [goTo])
   const createPlaylist = useCallback(

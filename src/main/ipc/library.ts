@@ -86,7 +86,7 @@ async function toLibraryResponse(
 }
 
 export function register(deps: IpcDeps): void {
-  const { assertTrustedSender, torrents, library, presence, updater } = deps
+  const { assertTrustedSender, torrents, library, presence, updater, tray } = deps
   handle('library:get', (event): LibraryView => {
     assertTrustedSender(event)
     return libraryView(library, torrents)
@@ -138,6 +138,7 @@ export function register(deps: IpcDeps): void {
       const after = library.sharing
       presence.setEnabled(after.discordStatus)
       updater.setAutoUpdate(after.autoUpdate)
+      tray.setEnabled(after.closeToTray)
       // Turning seeding on starts it now rather than at the next launch.
       const seeds = (s: typeof after) => [s.enabled && s.seedLibrary, s.enabled && s.seedStreamed]
       const [keptNow, streamedNow] = seeds(after)

@@ -43,6 +43,7 @@ import { installNodePlatform } from './platform.ts'
 import { hostPage, PluginHost, togglePluginDevTools } from './plugin-host/host.ts'
 import { SeedLibrary } from './seeding.ts'
 import { type StreamServer, startStreamServer } from './stream-server.ts'
+import { AppTray } from './tray.ts'
 import { Updater } from './updater.ts'
 
 installNodePlatform()
@@ -92,6 +93,15 @@ let mainWindow: BrowserWindow | null = null
 let engine: TorrentEngine | null = null
 let streamServer: StreamServer | null = null
 let updater: Updater | null = null
+/** Set once the app is really quitting, so closing the window no longer just hides it to the tray. */
+let quitting = false
+
+// .ico carries 16–256px sizes so the taskbar, title bar and tray get a crisp icon on Windows.
+const ICON_PATH = path.join(
+  import.meta.dirname,
+  process.platform === 'win32' ? '../../build/icon.ico' : '../../build/icon.png'
+)
+const tray = new AppTray(ICON_PATH, () => mainWindow)
 
 /** One sandbox per installed plugin, kept while its code is unchanged and torn down otherwise. */
 const pluginHosts = new Map<string, { sha: string; host: PluginHost }>()
@@ -128,11 +138,12 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 app.on('second-instance', () => {
-  log.debug('second launch; focusing the window')
-  if (!mainWindow) return
-  if (mainWindow.isMinimized()) mainWindow.restore()
-  mainWindow.focus()
+  log.debug('second launch; showing the window')
+  tray.show()
 })
+
+// macOS: clicking the Dock icon brings back a window hidden to the menu bar.
+app.on('activate', () => tray.show())
 
 // Lock down every web contents: no popups, no navigation away from the app, no <webview>.
 app.on('web-contents-created', (_event, contents) => {
@@ -152,11 +163,7 @@ function createWindow(): BrowserWindow {
     show: false,
     backgroundColor: '#000000',
     title: 'Chomusuke',
-    // .ico carries 16–256px sizes so the taskbar and title bar get a crisp icon on Windows.
-    icon: path.join(
-      import.meta.dirname,
-      process.platform === 'win32' ? '../../build/icon.ico' : '../../build/icon.png'
-    ),
+    icon: ICON_PATH,
     autoHideMenuBar: true,
     // No native frame on Windows and Linux: the top bar draws its own window buttons, so it can be themed all the
     // way across. macOS keeps its traffic lights, inset into the top bar.
@@ -255,6 +262,7 @@ function registerIpc(
     pluginRuntime,
     rebuildProviders,
     updater,
+    tray,
     autoBackup
   }
   const areas = [
@@ -318,6 +326,10 @@ app.on('will-quit', event => {
   void shutdown().finally(() => (updater ? updater.finishQuit() : app.quit()))
 })
 
+app.on('before-quit', () => {
+  quitting = true
+})
+
 app.on('window-all-closed', () => app.quit())
 
 app.whenReady().then(async () => {
@@ -369,6 +381,13 @@ app.whenReady().then(async () => {
   registerIpc(torrents, httpSource, registry, settings, updater)
 
   mainWindow = createWindow()
+  tray.setEnabled(library.sharing.closeToTray)
+  mainWindow.on('close', event => {
+    if (quitting || !library.sharing.closeToTray) return
+    // The music keeps playing; the tray brings the window back or quits.
+    event.preventDefault()
+    mainWindow?.hide()
+  })
   mainWindow.on('closed', () => {
     mainWindow = null
     // Hidden plugin sandboxes are windows too; closing the player window means quitting.

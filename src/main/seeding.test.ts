@@ -35,11 +35,14 @@ test('sharing is on by default and only accepts known values', () => {
       uploadLimitKBps: 512,
       discordStatus: true,
       developerTools: false,
-      autoUpdate: true
+      autoUpdate: true,
+      closeToTray: false
     }
   )
   assert.equal(sanitizeSharing({ developerTools: true }).developerTools, true)
   assert.equal(sanitizeSharing({ autoUpdate: false }).autoUpdate, false)
+  assert.equal(sanitizeSharing({ closeToTray: true }).closeToTray, true)
+  assert.equal(sanitizeSharing({ closeToTray: 'yes' }).closeToTray, false)
   assert.equal(sanitizeSharing({ uploadLimitKBps: 3 }).uploadLimitKBps, 0)
   assert.equal(sanitizeSharing({ streamCacheGB: 999 }).streamCacheGB, DEFAULT_SHARING.streamCacheGB)
 })

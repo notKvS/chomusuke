@@ -2,6 +2,7 @@ import { type FormEvent, useState } from 'react'
 import { looksLikeSource } from '../source'
 import { Icon } from './Icon'
 import { AnimatedLogo } from './mascot/AnimatedLogo'
+import { useSearchSuggestions } from './SearchSuggestions'
 import { WindowControls } from './WindowControls'
 import './TopBar.css'
 
@@ -21,11 +22,16 @@ interface Props {
  */
 export function TopBar({ onSubmit, onHome, playing, canGoBack, canGoForward, onBack, onForward }: Props) {
   const [value, setValue] = useState('')
+  const suggestions = useSearchSuggestions(value, query => {
+    setValue(query)
+    onSubmit(query)
+  })
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
     const input = value.trim()
     if (!input) return
+    suggestions.close()
     onSubmit(input)
     // Keep a search query visible like a search box does; links are one-shot.
     if (looksLikeSource(input)) setValue('')
@@ -66,12 +72,14 @@ export function TopBar({ onSubmit, onHome, playing, canGoBack, canGoForward, onB
           autoComplete="off"
           maxLength={8192}
           aria-label="Search or paste a torrent link"
+          {...suggestions.inputProps}
         />
         {value && (
           <button type="button" className="icon-button" onClick={() => setValue('')} aria-label="Clear">
             <Icon name="close" size={20} />
           </button>
         )}
+        {suggestions.list}
       </form>
       <WindowControls />
     </header>

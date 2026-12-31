@@ -82,7 +82,12 @@ export interface SharingSettings {
   developerTools: boolean
   /** Download new versions in the background (off: ask first). Only where the app can install updates itself. */
   autoUpdate: boolean
+  /** Closing the window hides it to the tray (notification area) and the music keeps playing; Quit is in the tray. */
+  closeToTray: boolean
 }
+
+/** What the tray icon's menu asks the player to do. */
+export type TrayCommand = 'toggle' | 'next' | 'previous'
 
 /** A song that was played, as remembered for Home's suggestions. */
 export interface PlayedSong {
@@ -565,6 +570,8 @@ export interface ChomusukeApi {
   /** Downloads the new version in the background, or opens its release page where the app can't install it itself. */
   downloadUpdate(): Promise<void>
   onUpdateState(listener: (state: UpdateState) => void): () => void
+  /** Play/pause, next and previous from the tray icon's menu. */
+  onTrayCommand(listener: (command: TrayCommand) => void): () => void
   /** The OS ("win32", "darwin", "linux"): Windows and Linux get window buttons drawn by the top bar. */
   platform: string
   windowControl(action: 'minimize' | 'toggle-maximize' | 'close'): Promise<void>

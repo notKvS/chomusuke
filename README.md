@@ -12,12 +12,14 @@ from torrents</b> </i>
 
 ## ✨ Features
 
-- 🔍 **Search** — one search across all your music sources. Click an artist's name anywhere to see everything by them.
+- 🔍 **Search** — one search across all your music sources, with your recent searches suggested as you type. Click an
+  artist's name anywhere to see everything by them.
 - 🔌 **Sources and plugins** — add the music sources you like in Settings. The Internet Archive and several free-music
   collections are ready to use, popular torrent sites can be switched on, and streaming services and more can be
   installed as plugins. Plugins added from a repository keep themselves up to date.
 - ▶️ **Instant playback** — music starts within seconds from any source, even a torrent, without waiting for a
-  download. Seek anywhere, queue an album, and use your media keys.
+  download. Seek anywhere (← and → jump by a step you choose), queue an album, and use your media keys. Closing the
+  window can keep the music playing from the tray.
 - 🧲 **Stream from torrents** — paste a magnet link, info hash or `.torrent` link, or open a `.torrent` file. It shows up
   as an album with tracks, artist and cover.
 - 🏠 **Home** — more from the artists you play most, plus a chart in their genre. Your listening history stays on your
@@ -48,8 +50,8 @@ from torrents</b> </i>
   automatically every day or week to a folder you choose.
 - 🔄 **Updates** — Chomusuke tells you when a new version is out.
 
-On Android, sharing, Discord status, backup, updates and passing a site's bot check aren't there yet: they're
-desktop-only for now.
+On Android, sharing, Discord status, backup, updates, the tray and passing a site's bot check aren't there yet:
+they're desktop-only for now.
 
 ## ⬇️ Download
 

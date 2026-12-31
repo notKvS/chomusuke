@@ -1,5 +1,5 @@
 import { contextBridge, type IpcRendererEvent, ipcRenderer } from 'electron'
-import type { ChomusukeApi, SearchResults, TorrentStats, UpdateState } from '../shared/types'
+import type { ChomusukeApi, SearchResults, TorrentStats, TrayCommand, UpdateState } from '../shared/types'
 
 /** Tags each search's progress events, so a late event from an earlier search is never taken for this one's. */
 let lastSearchId = 0
@@ -103,6 +103,11 @@ const api: ChomusukeApi = {
     const handler = (_event: IpcRendererEvent, state: UpdateState) => listener(state)
     ipcRenderer.on('update:state', handler)
     return () => ipcRenderer.removeListener('update:state', handler)
+  },
+  onTrayCommand: listener => {
+    const handler = (_event: IpcRendererEvent, command: TrayCommand) => listener(command)
+    ipcRenderer.on('tray:command', handler)
+    return () => ipcRenderer.removeListener('tray:command', handler)
   }
 }
 

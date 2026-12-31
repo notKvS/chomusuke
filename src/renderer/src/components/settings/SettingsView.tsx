@@ -5,6 +5,7 @@ import type { Ratings } from '../../useRatings'
 import { Icon, type IconName } from '../Icon'
 import { AppearanceSettings } from './AppearanceSettings'
 import { BackupSettings } from './BackupSettings'
+import { GeneralSettings } from './GeneralSettings'
 import { SharingSettings } from './SharingSettings'
 import { ChartsSettings, PluginsSettings } from './SourcesSettings'
 import { UpdateSettings } from './UpdateSettings'
@@ -13,6 +14,7 @@ import './SettingsView.css'
 export type { SettingsSection }
 
 const SECTIONS: Array<[SettingsSection, string]> = [
+  ['general', 'General'],
   ['appearance', 'Appearance'],
   ['charts', 'Charts'],
   ['plugins', 'Plugins'],
@@ -26,6 +28,7 @@ export const SECTION_TITLES = Object.fromEntries(SECTIONS) as Record<SettingsSec
 
 /** The list's rows: an icon and a line on what each section holds. */
 const SECTION_ROWS: Record<SettingsSection, { icon: IconName; blurb: string }> = {
+  general: { icon: 'tune', blurb: 'Search suggestions, keyboard and closing the window' },
   appearance: { icon: 'palette', blurb: 'Themes, colours, background and effects' },
   charts: { icon: 'nowPlaying', blurb: 'Where Explore’s top lists come from' },
   plugins: { icon: 'plugin', blurb: 'The sources that find and play music' },
@@ -62,7 +65,11 @@ export function SettingsView({
                 </span>
                 <span className="settings__row-text">
                   <span className="settings__row-label">{label}</span>
-                  <span className="settings__row-blurb">{SECTION_ROWS[id].blurb}</span>
+                  <span className="settings__row-blurb">
+                    {id === 'general' && window.chomusuke.platform === 'android'
+                      ? 'Search suggestions'
+                      : SECTION_ROWS[id].blurb}
+                  </span>
                 </span>
                 <Icon name="forward" size={18} className="settings__row-go" />
               </button>
@@ -75,6 +82,9 @@ export function SettingsView({
 
   let body: ReactNode
   switch (section) {
+    case 'general':
+      body = <GeneralSettings />
+      break
     case 'appearance':
       body = <AppearanceSettings controls={looks} />
       break

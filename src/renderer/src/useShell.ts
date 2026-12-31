@@ -3,6 +3,7 @@ import type { SearchSong, SongRef, Track } from '../../shared/types'
 import { log } from './log'
 import type { SettingsSection } from './navigation'
 import { openFirst } from './open-first'
+import { rememberSearch } from './search-history'
 import { type SongActions, type SongTarget, songTargetTitle } from './song-actions'
 import { looksLikeSource } from './source'
 import { useAlbumLoader, useLoadedAlbums } from './useAlbumLoader'
@@ -57,9 +58,13 @@ export function useShell(setToast: (message: string | null) => void, createAudio
   const { loadSource, playSongResult, hashFor } = loader
   const { searches, runSearch } = useSearches({ page: nav.page, nav })
 
-  /** A search, or a magnet link, info hash or torrent URL to open. */
+  /** A search, or a magnet link, info hash or torrent URL to open. Typed searches are kept for suggestions. */
   const submitSearch = useCallback(
-    (input: string) => (looksLikeSource(input) ? loadSource(input) : void runSearch(input)),
+    (input: string) => {
+      if (looksLikeSource(input)) return loadSource(input)
+      rememberSearch(input)
+      void runSearch(input)
+    },
     [loadSource, runSearch]
   )
   const searchArtist = useCallback((artist: string) => void runSearch(artist.trim().slice(0, 200)), [runSearch])

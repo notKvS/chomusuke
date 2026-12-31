@@ -1,0 +1,41 @@
+@layer components {
+  .search-suggestions {
+    position: absolute;
+    top: calc(100% + 0.375rem);
+    right: 0;
+    left: 0;
+    z-index: 30;
+    padding: 0.375rem;
+    border: 0.0625rem solid var(--border);
+    border-radius: 0.875rem;
+    background: var(--surface-raised);
+    box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 0.45);
+    -webkit-app-region: no-drag;
+  }
+
+  .search-suggestions__item {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0.5rem 0.625rem;
+    border-radius: 0.5rem;
+    color: var(--text);
+    cursor: pointer;
+  }
+
+  .search-suggestions__item svg {
+    flex: none;
+    color: var(--text-3);
+  }
+
+  .search-suggestions__item span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .search-suggestions__item:hover,
+  .search-suggestions__item.is-active {
+    background: var(--hover);
+  }
+}

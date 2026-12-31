@@ -9,6 +9,7 @@ import type { DiscordPresence } from '../discord.ts'
 import type { TorrentEngine } from '../engine.ts'
 import type { PluginHost } from '../plugin-host/host.ts'
 import type { SeedLibrary } from '../seeding.ts'
+import type { AppTray } from '../tray.ts'
 import type { Updater } from '../updater.ts'
 
 /**
@@ -33,5 +34,7 @@ export interface IpcDeps {
   /** Builds the providers from the enabled settings, after a plugin's settings change. */
   rebuildProviders: () => void
   updater: Updater
+  /** Shown while "close to tray" is on. */
+  tray: AppTray
   autoBackup: AutoBackup
 }

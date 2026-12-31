@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from 'react'
 import { Icon } from '../../../src/renderer/src/components/Icon'
+import { useSearchSuggestions } from '../../../src/renderer/src/components/SearchSuggestions'
 import { looksLikeSource } from '../../../src/renderer/src/source'
 
 interface Props {
@@ -14,11 +15,16 @@ interface Props {
 export function MobileTopBar({ title, query, onSubmit, onBack }: Props) {
   const [searching, setSearching] = useState(query !== undefined)
   const [value, setValue] = useState(query ?? '')
+  const suggestions = useSearchSuggestions(value, picked => {
+    setValue(picked)
+    onSubmit(picked)
+  })
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
     const input = value.trim()
     if (!input) return
+    suggestions.close()
     onSubmit(input)
     // Keep a search query visible like a search box does; links are one-shot.
     if (looksLikeSource(input)) setValue('')
@@ -51,10 +57,12 @@ export function MobileTopBar({ title, query, onSubmit, onBack }: Props) {
             aria-label="Search or paste a torrent link"
             // biome-ignore lint/a11y/noAutofocus: an empty field appears because the user tapped search
             autoFocus={value === ''}
+            {...suggestions.inputProps}
           />
           <button type="button" className="icon-button" onClick={close} aria-label="Close search">
             <Icon name="close" size={20} />
           </button>
+          {suggestions.list}
         </form>
       ) : (
         <>

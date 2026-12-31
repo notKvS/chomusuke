@@ -40,7 +40,8 @@ const EMPTY_LIBRARY: LibraryView = {
     uploadLimitKBps: 0,
     discordStatus: false,
     developerTools: false,
-    autoUpdate: false
+    autoUpdate: false,
+    closeToTray: false
   },
   items: [],
   streamed: [],
@@ -193,6 +194,7 @@ export async function createPhoneApi({
     installUpdate: noop,
     downloadUpdate: noop,
     onUpdateState: () => () => {},
+    onTrayCommand: () => () => {},
     windowControl: noop,
     isWindowMaximized: async () => false,
     onWindowMaximized: () => () => {},

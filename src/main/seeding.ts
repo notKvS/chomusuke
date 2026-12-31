@@ -37,7 +37,8 @@ export const DEFAULT_SHARING: SharingSettings = {
   uploadLimitKBps: 0,
   discordStatus: true,
   developerTools: false,
-  autoUpdate: true
+  autoUpdate: true,
+  closeToTray: false
 }
 /** Upload limits offered in the UI, KB/s (0 = unlimited). */
 export const UPLOAD_LIMITS = [0, 64, 128, 256, 512, 1024, 2048, 5120]
@@ -95,7 +96,8 @@ export function sanitizeSharing(raw: unknown, fallback: SharingSettings = DEFAUL
     uploadLimitKBps: pickFrom(UPLOAD_LIMITS, v.uploadLimitKBps, fallback.uploadLimitKBps),
     discordStatus: pickBool(v.discordStatus, fallback.discordStatus),
     developerTools: pickBool(v.developerTools, fallback.developerTools),
-    autoUpdate: pickBool(v.autoUpdate, fallback.autoUpdate)
+    autoUpdate: pickBool(v.autoUpdate, fallback.autoUpdate),
+    closeToTray: pickBool(v.closeToTray, fallback.closeToTray)
   }
 }
 

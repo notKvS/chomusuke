@@ -17,7 +17,7 @@ test('five tabs, in order, with their icons and names', () => {
 })
 
 test('every settings page belongs to the Settings tab', () => {
-  for (const section of ['appearance', 'charts', 'plugins', 'sharing', 'backup', 'updates'] as const)
+  for (const section of ['general', 'appearance', 'charts', 'plugins', 'sharing', 'backup', 'updates'] as const)
     assert.equal(tabOf({ kind: 'settings', section }), 'settings')
 })
 
