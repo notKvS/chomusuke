@@ -1,5 +1,6 @@
 import { getVersion } from '@tauri-apps/api/app'
 import { invoke } from '@tauri-apps/api/core'
+import { listen } from '@tauri-apps/api/event'
 import { createCoreApi } from '../../src/core/api/index.ts'
 import { createPluginsApi } from '../../src/core/api/plugins.ts'
 import { createArtistLookup } from '../../src/core/genres.ts'
@@ -108,9 +109,15 @@ export async function createPhoneApi({
         )
       }
 
+  const phoneHttp = new PhoneHttpSource(invoke, httpBase, (provider, ref) => registry.resolveTrack(provider, ref))
+  // The engine asks for the file of a track that came without one when the player wants it (see http-albums.ts).
+  void listen<[string, number]>('http-pending', ({ payload: [id, index] }) => void phoneHttp.resolve(id, index)).catch(
+    err => log.error('could not listen for tracks to look up:', err)
+  )
+
   const core = createCoreApi({
     torrents: new PhoneTorrents(invoke, mediaBase),
-    httpSource: new PhoneHttpSource(invoke, httpBase),
+    httpSource: phoneHttp,
     registry,
     settings,
     ratings,

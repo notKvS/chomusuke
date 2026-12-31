@@ -62,7 +62,7 @@ export function httpAlbum(playable: HttpPlayable, baseUrl: string): { album: Alb
     artist: t.artist ?? artist,
     trackNo: playable.tracks.length > 1 ? index + 1 : undefined,
     duration: t.duration,
-    format: t.format ?? FORMAT_BY_MIME[t.mime ?? ''] ?? (extensionOf(t.url).toUpperCase() || 'STREAM'),
+    format: t.format ?? FORMAT_BY_MIME[t.mime ?? ''] ?? (extensionOf(t.url ?? '').toUpperCase() || 'STREAM'),
     size: 0,
     url: `${base}/${index}`,
     ...(t.mime === HLS_MIME ? { hls: true as const } : {})

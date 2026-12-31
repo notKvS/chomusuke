@@ -2,7 +2,13 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { HttpPlayable } from '../providers/types.ts'
 import { SourceError } from '../source.ts'
-import { type PluginManifest, parseRepository, sanitizeStreamAlbum, sanitizeStreamResults } from './manifest.ts'
+import {
+  type PluginManifest,
+  parseRepository,
+  sanitizeResolvedTrack,
+  sanitizeStreamAlbum,
+  sanitizeStreamResults
+} from './manifest.ts'
 import { createPluginProvider, type PluginRuntime } from './provider.ts'
 
 const [manifest]: PluginManifest[] = parseRepository(
@@ -160,4 +166,64 @@ test('a plugin that has nothing to play surfaces as a message for the user', asy
     provider.open({ ref: '{"id":"x"}', title: 'x' }),
     (err: Error) => err instanceof SourceError && /nothing to play/.test(err.message)
   )
+})
+
+test('a track may come with a ref instead of a url; the ref is kept exactly, and an HLS type is dropped from it', () => {
+  const ref = 'https://site.example/album/01.%2520Song  Name.mp3'
+  const { tracks } = sanitizeStreamAlbum(
+    {
+      tracks: [
+        { title: 'Later', ref, mime: 'audio/flac', headers: { referer: 'https://site.example/' } },
+        { title: 'Live list', ref: 'x', mime: 'application/vnd.apple.mpegurl' },
+        { title: 'Too long', ref: 'x'.repeat(2001) },
+        { title: 'Control', ref: 'a\nb' },
+        { title: 'Bad url wins', url: 'http://media.example.org/a.mp3', ref: 'x' },
+        { title: 'Neither' }
+      ]
+    },
+    manifest
+  )
+  assert.deepEqual(
+    tracks.map(t => [t.title, t.ref, t.url, t.headers, t.mime]),
+    [
+      ['Later', ref, undefined, undefined, 'audio/flac'],
+      ['Live list', 'x', undefined, undefined, undefined]
+    ]
+  )
+})
+
+test('a resolved file is checked like a track url', () => {
+  assert.deepEqual(
+    sanitizeResolvedTrack(
+      { url: 'https://a.cdn.example.org/s.flac', headers: { Referer: 'https://x/', Host: 'evil' }, mime: 'AUDIO/FLAC' },
+      manifest
+    ),
+    { url: 'https://a.cdn.example.org/s.flac', headers: { Referer: 'https://x/' }, mime: 'audio/flac' }
+  )
+  assert.equal(
+    sanitizeResolvedTrack({ url: 'https://media.example.org/s', mime: 'application/vnd.apple.mpegurl' }, manifest).mime,
+    undefined
+  )
+  for (const bad of [null, {}, { url: 'https://elsewhere.example/s.mp3' }, { url: 'http://media.example.org/s.mp3' }])
+    assert.throws(() => sanitizeResolvedTrack(bad, manifest), /didn’t find that track’s file/)
+})
+
+test('resolveTrack asks the plugin for a track’s file', async () => {
+  const calls: unknown[] = []
+  const runtime: PluginRuntime = {
+    async call(method, args) {
+      calls.push([method, args])
+      return { url: 'https://media.example.org/s.mp3' }
+    }
+  }
+  const provider = createPluginProvider(manifest, runtime, { key: 'v' })
+  assert.deepEqual(await provider.resolveTrack?.('page-1'), {
+    url: 'https://media.example.org/s.mp3',
+    headers: undefined,
+    mime: undefined
+  })
+  assert.deepEqual(calls, [['resolve', { ref: 'page-1', options: { key: 'v' } }]])
+
+  const failing = createPluginProvider(manifest, { call: async () => ({}) }, {})
+  await assert.rejects(failing.resolveTrack?.('page-1') ?? Promise.resolve(), SourceError)
 })

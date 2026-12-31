@@ -1,13 +1,11 @@
 // KHInsider: video game and anime soundtracks, many in FLAC. KHInsider itself is an HTML site behind bot checks,
 // so this goes through khinsider.squid.wtf, a community JSON front end for it (the one the khi-explorer client uses).
-// Search finds albums; opening one asks the front end for each track's file, which KHInsider serves from
-// vgmtreasurechest.com.
-import type { StreamAlbum, StreamPlugin, StreamResult, StreamTrack } from './sdk'
+// Search finds albums; opening one lists its tracks, and each track's file (served from vgmtreasurechest.com) is asked
+// for only when it plays (`resolve`): it takes a request per track, too many to make before a long album can start.
+import type { StreamAlbum, StreamFile, StreamPlugin, StreamResult } from './sdk'
 
 const API = 'https://khinsider.squid.wtf/api'
 const SITE = 'https://downloads.khinsider.com'
-/** Each track needs its own request; this many run at once. */
-const PARALLEL = 6
 
 interface KhiSearch {
   items?: Array<{ id?: string; url?: string; title?: string; icon?: string }>
@@ -19,6 +17,7 @@ interface KhiAlbum {
   albumArtist?: string
   composers?: string[]
   coverUrl?: string
+  availableFormats?: string[]
   tracks?: Array<{ url?: string; title?: string; duration?: string }>
 }
 
@@ -53,20 +52,6 @@ export function pickFile(file: KhiFile): { url: string; flac: boolean } | undefi
   return mp3 ? { url: mp3, flac: false } : undefined
 }
 
-/** Runs `work` over `items`, at most `limit` at a time, keeping the order. */
-async function mapLimited<T, R>(items: T[], limit: number, work: (item: T) => Promise<R>): Promise<R[]> {
-  const out: R[] = new Array(items.length)
-  let next = 0
-  const worker = async () => {
-    while (next < items.length) {
-      const index = next++
-      out[index] = await work(items[index])
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))
-  return out
-}
-
 export default {
   async test() {
     const found = await get<KhiSearch>('/search', { q: 'zelda' })
@@ -88,27 +73,27 @@ export default {
   async open({ id }): Promise<StreamAlbum> {
     const album = await get<KhiAlbum>('/album', { url: id })
     const artist = album.primaryArtist || album.albumArtist || album.composers?.join(', ') || undefined
-    const rows = (album.tracks ?? []).filter(row => row.url && row.title)
-    const tracks = await mapLimited(rows, PARALLEL, async (row): Promise<StreamTrack | undefined> => {
-      // One missing file shouldn't lose the whole album.
-      const file = await get<KhiFile>('/resolve', { url: row.url as string })
-        .then(pickFile)
-        .catch(() => undefined)
-      if (!file) return undefined
-      return {
-        title: row.title as string,
-        artist,
-        url: file.url,
-        duration: seconds(row.duration),
-        mime: file.flac ? 'audio/flac' : 'audio/mpeg',
-        format: file.flac ? 'FLAC' : 'MP3'
-      }
-    })
+    // Each track's own file may still be MP3 only: this is what the album offers.
+    const flac = album.availableFormats?.some(format => format.toUpperCase() === 'FLAC') ?? false
     return {
       title: album.name,
       artist,
       artwork: album.coverUrl,
-      tracks: tracks.filter((t): t is StreamTrack => t !== undefined)
+      tracks: (album.tracks ?? [])
+        .filter(row => row.url && row.title)
+        .map(row => ({
+          title: row.title as string,
+          artist,
+          ref: row.url as string,
+          duration: seconds(row.duration),
+          format: flac ? 'FLAC' : 'MP3'
+        }))
     }
+  },
+
+  async resolve({ ref }): Promise<StreamFile> {
+    const file = pickFile(await get<KhiFile>('/resolve', { url: ref }))
+    if (!file) throw new Error('KHInsider has no file for that track.')
+    return { url: file.url, mime: file.flac ? 'audio/flac' : 'audio/mpeg' }
   }
 } satisfies StreamPlugin

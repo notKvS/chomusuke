@@ -21,6 +21,7 @@ fn main() {
         "torrent_stats",
         "media_base",
         "http_album",
+        "http_track",
         "http_base",
         // Only exists in `fixture` builds; a permission for a missing command is harmless.
         "fixture_magnet",

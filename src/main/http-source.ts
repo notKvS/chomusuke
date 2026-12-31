@@ -3,13 +3,19 @@ import { Readable } from 'node:stream'
 import { HLS_MIME, type HlsPlaylist, isHlsType, parseHlsPlaylist, pieceMime, rewriteHlsPlaylist } from '../core/hls.ts'
 import { extensionOf, httpAlbum, httpSongInfo, MIME_BY_EXTENSION } from '../core/http-album.ts'
 import { isPrivateHost } from '../core/net.ts'
-import type { HttpPlayable, HttpTrack } from '../core/providers/types.ts'
+import type { HttpPlayable, HttpTrack, ResolvedTrack } from '../core/providers/types.ts'
 import { SourceError } from '../core/source.ts'
 import type { Album, SongRef } from '../shared/types.ts'
 import { logger } from './log.ts'
 import type { StreamableFile } from './stream-server.ts'
 
 const log = logger('http-source')
+
+/** A track's file; one with a `ref` has it once resolveEntry has looked it up. */
+function fileUrl(track: HttpTrack): string {
+  if (!track.url) throw new SourceError('That track’s file hasn’t been found.')
+  return track.url
+}
 
 const MAX_ALBUMS = 50
 const MAX_REDIRECTS = 5
@@ -23,6 +29,8 @@ const MAX_PLAYLIST_BYTES = 1_048_576
 export interface HttpSourceOptions {
   /** Tests only: allow plain http and private addresses, and skip the DNS check. */
   allowPrivate?: boolean
+  /** Finds the file of a track that came with a `ref` (see HttpTrack), from the provider that listed it. */
+  resolveTrack?: (provider: string, ref: string) => Promise<ResolvedTrack>
 }
 
 interface Probe {
@@ -55,8 +63,16 @@ interface Entry {
   /** The upstream answers with an HLS playlist rather than audio */
   hls?: boolean
   playlist?: Playlist
-  /** Learns a stale link again before a read is retried (HLS pieces: from the playlist) */
+  /** Learns a stale link again before a read is retried (HLS pieces: from the playlist; tracks with a `ref`: from it) */
   refresh?: () => Promise<void>
+  /** A track with a `ref` whose file is being looked up */
+  resolving?: Promise<void>
+}
+
+interface Loaded {
+  album: Album
+  entries: Entry[]
+  origin: HttpPlayable['origin']
 }
 
 /**
@@ -67,13 +83,15 @@ interface Entry {
  * Only public https hosts are contacted, every redirect hop included, and redirects can't carry cookies elsewhere.
  */
 export class HttpSource {
-  private readonly albums = new Map<string, { album: Album; entries: Entry[]; origin: HttpPlayable['origin'] }>()
+  private readonly albums = new Map<string, Loaded>()
   private readonly mediaBaseUrl: string
   private readonly allowPrivate: boolean
+  private readonly resolveTrack?: HttpSourceOptions['resolveTrack']
 
   constructor(mediaBaseUrl: string, options: HttpSourceOptions = {}) {
     this.mediaBaseUrl = mediaBaseUrl
     this.allowPrivate = options.allowPrivate === true
+    this.resolveTrack = options.resolveTrack
   }
 
   has(infoHash: string): boolean {
@@ -83,8 +101,13 @@ export class HttpSource {
   /** Opens an album (nothing is fetched until a track is played). */
   load(playable: HttpPlayable): Album {
     const { album, files } = httpAlbum(playable, this.mediaBaseUrl)
+    const loaded: Loaded = { album, entries: files.map(track => ({ track })), origin: playable.origin }
+    // A file looked up later can go stale like any signed link: then it is looked up again.
+    loaded.entries.forEach((entry, index) => {
+      if (entry.track.ref) entry.refresh = () => this.resolveEntry(loaded, index, true)
+    })
     this.albums.delete(playable.id)
-    this.albums.set(playable.id, { album, entries: files.map(track => ({ track })), origin: playable.origin })
+    this.albums.set(playable.id, loaded)
     if (this.albums.size > MAX_ALBUMS) {
       const oldest = this.albums.keys().next().value
       if (oldest !== undefined) this.albums.delete(oldest)
@@ -103,8 +126,14 @@ export class HttpSource {
    * `part` asks for one of the playlist's pieces.
    */
   async resolveFile(infoHash: string, fileIndex: number, part?: number): Promise<StreamableFile | undefined> {
-    const entry = this.albums.get(infoHash)?.entries[fileIndex]
-    if (!entry) return undefined
+    const loaded = this.albums.get(infoHash)
+    const entry = loaded?.entries[fileIndex]
+    if (!loaded || !entry) return undefined
+    if (!entry.track.url) {
+      await this.resolveEntry(loaded, fileIndex)
+      // The next track is likely to play next: its file is looked up now, so moving on doesn't wait.
+      void this.resolveEntry(loaded, fileIndex + 1).catch(() => {})
+    }
     const what = `${infoHash}/${fileIndex}${part === undefined ? '' : `/${part}`}`
     if (entry.track.mime !== HLS_MIME && !entry.hls) {
       if (part !== undefined) return undefined
@@ -149,7 +178,7 @@ export class HttpSource {
   private pieceHeaders(track: HttpTrack, pieceUrl: string, playlistOrigin: string): Record<string, string> | undefined {
     const { headers } = track
     const origin = new URL(pieceUrl).origin
-    if (!headers || (origin === playlistOrigin && origin === new URL(track.url).origin)) return headers
+    if (!headers || (origin === playlistOrigin && origin === new URL(fileUrl(track)).origin)) return headers
     return Object.fromEntries(Object.entries(headers).filter(([name]) => !/^(cookie|authorization)$/i.test(name)))
   }
 
@@ -170,7 +199,7 @@ export class HttpSource {
   /** The track's playlist: the cached one while it is fresh, otherwise (or when `force`d) fetched again. */
   private async playlistOf(entry: Entry, infoHash: string, fileIndex: number, force = false): Promise<Playlist> {
     if (!force && entry.playlist && Date.now() - entry.playlist.at < PROBE_TTL_MS) return entry.playlist
-    const { res, url } = await this.request(entry.track.url, entry.track.headers, undefined)
+    const { res, url } = await this.request(fileUrl(entry.track), entry.track.headers, undefined)
     let text: string
     try {
       if (!res.ok) throw new SourceError(`The source didn’t give the stream (HTTP ${res.status}).`)
@@ -200,7 +229,7 @@ export class HttpSource {
   private async probe(entry: Entry, what: string): Promise<Probe> {
     if (entry.probe && Date.now() - entry.probe.at < PROBE_TTL_MS) return entry.probe
     const { track } = entry
-    const { res, url } = await this.request(track.url, track.headers, 'bytes=0-0')
+    const { res, url } = await this.request(fileUrl(track), track.headers, 'bytes=0-0')
     try {
       if (!res.ok) {
         throw new SourceError(`The source didn’t give the audio (HTTP ${res.status}).`)
@@ -266,7 +295,31 @@ export class HttpSource {
     const served = res.headers.get('content-type')?.split(';')[0].trim().toLowerCase() ?? ''
     // Only audio and image types are passed on (the cover is an image): never html or script from a server.
     if (/^(audio|image)\/[a-z0-9.+-]+$/.test(served) && served !== 'image/svg+xml') return served
-    return track.mime ?? MIME_BY_EXTENSION[extensionOf(track.url)] ?? 'audio/mpeg'
+    return track.mime ?? MIME_BY_EXTENSION[extensionOf(track.url ?? '')] ?? 'audio/mpeg'
+  }
+
+  /**
+   * Looks up the file of a track that came with a `ref` (once at a time; `force` looks it up again, for a stale link).
+   * Anything else is left alone.
+   */
+  private resolveEntry(loaded: Loaded, index: number, force = false): Promise<void> {
+    const entry = loaded.entries[index]
+    const ref = entry?.track.ref
+    if (!ref || (entry.track.url && !force)) return Promise.resolve()
+    if (entry.resolving) return entry.resolving
+    const resolveTrack = this.resolveTrack
+    if (!resolveTrack) return Promise.reject(new SourceError('That track can’t be found any more.'))
+    const resolving = resolveTrack(loaded.origin.provider, ref)
+      .then(file => {
+        entry.track = { ...entry.track, url: file.url, headers: file.headers, mime: file.mime ?? entry.track.mime }
+        entry.probe = undefined
+        log.debug(`${loaded.album.infoHash}/${index}: found its file`)
+      })
+      .finally(() => {
+        entry.resolving = undefined
+      })
+    entry.resolving = resolving
+    return resolving
   }
 
   /** The bytes `start`..`end` (inclusive) of a track. */

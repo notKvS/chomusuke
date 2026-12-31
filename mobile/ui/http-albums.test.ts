@@ -150,3 +150,75 @@ test('sends the HLS mime to Rust', async () => {
   const files = (calls[0].args as { files: { mime: string }[] }).files
   assert.equal(files[0].mime, 'application/vnd.apple.mpegurl')
 })
+
+test('a track that came with a ref goes to the engine without its link, which it gets when the engine asks', async () => {
+  const calls: { cmd: string; args?: Record<string, unknown> }[] = []
+  const invoke: Invoke = async <T>(cmd: string, args?: Record<string, unknown>) => {
+    calls.push({ cmd, args })
+    return undefined as T
+  }
+  const asked: string[] = []
+  const source = new PhoneHttpSource(invoke, BASE, async (provider, ref) => {
+    assert.equal(provider, ORIGIN.provider)
+    asked.push(ref)
+    if (ref === 'gone') throw new Error('no file')
+    return { url: `https://cdn.example/${ref}.flac`, headers: { referer: 'https://site.example/' } }
+  })
+  await source.load(
+    playable({
+      coverUrl: undefined,
+      tracks: [
+        { title: 'One', ref: 'one' },
+        { title: 'Two', ref: 'two' },
+        { title: 'Gone', ref: 'gone' }
+      ]
+    })
+  )
+  const files = (calls[0].args as { files: Array<{ url: string; mime: string }> }).files
+  assert.deepEqual(
+    files.map(f => [f.url, f.mime]),
+    [
+      ['', 'audio/mpeg'],
+      ['', 'audio/mpeg'],
+      ['', 'audio/mpeg']
+    ]
+  )
+
+  calls.length = 0
+  await source.resolve(ID, 0)
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(asked, ['one', 'two'], 'the next track is looked up ahead of time')
+  assert.deepEqual(calls, [
+    {
+      cmd: 'http_track',
+      args: {
+        id: ID,
+        index: 0,
+        file: {
+          url: 'https://cdn.example/one.flac',
+          headers: [['referer', 'https://site.example/']],
+          mime: 'audio/flac'
+        }
+      }
+    },
+    {
+      cmd: 'http_track',
+      args: {
+        id: ID,
+        index: 1,
+        file: {
+          url: 'https://cdn.example/two.flac',
+          headers: [['referer', 'https://site.example/']],
+          mime: 'audio/flac'
+        }
+      }
+    }
+  ])
+
+  // One it can't find is reported as such, but only when the engine asked for it.
+  calls.length = 0
+  await source.resolve(ID, 2)
+  assert.deepEqual(calls, [{ cmd: 'http_track', args: { id: ID, index: 2, file: null } }])
+  await source.resolve('e'.repeat(40), 0)
+  assert.equal(calls.length, 1, 'an album that isn’t open is ignored')
+})

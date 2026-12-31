@@ -350,19 +350,16 @@ app.whenReady().then(async () => {
       : httpSource?.resolveFile(infoHash, fileIndex, part)
   )
   torrents = engine = new TorrentEngine(cacheDir, streamServer.baseUrl, library.dataDir)
-  httpSource = new HttpSource(streamServer.baseUrl)
+  const registry = new ProviderRegistry((albums, signal) => covers.fill(albums, signal))
+  httpSource = new HttpSource(streamServer.baseUrl, {
+    resolveTrack: (provider, ref) => registry.resolveTrack(provider, ref)
+  })
   applySharing(library, torrents)
   updater = new Updater(state => {
     const contents = mainWindow?.webContents
     if (contents && !contents.isDestroyed()) contents.send('update:state', state)
   }, library.sharing.autoUpdate)
-  registerIpc(
-    torrents,
-    httpSource,
-    new ProviderRegistry((albums, signal) => covers.fill(albums, signal)),
-    settings,
-    updater
-  )
+  registerIpc(torrents, httpSource, registry, settings, updater)
 
   mainWindow = createWindow()
   mainWindow.on('closed', () => {

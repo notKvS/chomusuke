@@ -453,3 +453,64 @@ test('pieces get no sign-in headers when the track’s URL redirected to a playl
     }
   }
 })
+
+const lazyPlayable = (refs: string[]): HttpPlayable => ({
+  ...playable([]),
+  tracks: refs.map((ref, i) => ({ title: `Song ${i + 1}`, ref, format: 'FLAC' }))
+})
+
+test('a track that came with a ref has its file found when it is played, and the next one right after', async () => {
+  const asked: string[] = []
+  const files: Record<string, string> = { one: `${base}/song.mp3`, two: `${base}/plain.mp3`, three: `${base}/song.mp3` }
+  const http = new HttpSource('http://127.0.0.1:1/media/token', {
+    allowPrivate: true,
+    resolveTrack: async (provider, ref) => {
+      assert.equal(provider, 'plugin-demo')
+      asked.push(ref)
+      return { url: files[ref] }
+    }
+  })
+  const album = http.load(lazyPlayable(['one', 'two', 'three']))
+  assert.equal(album.tracks[0].format, 'FLAC')
+  assert.deepEqual(asked, [], 'nothing is looked up when the album opens')
+
+  const [file, again] = await Promise.all([http.resolveFile(ID, 0), http.resolveFile(ID, 0)])
+  assert.equal(file?.length, DATA.length)
+  assert.equal(again?.length, DATA.length)
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(asked, ['one', 'two'], 'once each, the next one ahead of time')
+  assert.ok(file)
+  assert.deepEqual(await bytes(file.createReadStream(10, 19)), DATA.subarray(10, 20))
+})
+
+test('a found file that has gone stale is looked up again', async () => {
+  const answers = [`${base}/stale/seg.m4s`, `${base}/song.mp3`]
+  const http = new HttpSource('http://127.0.0.1:1/media/token', {
+    allowPrivate: true,
+    resolveTrack: async () => ({ url: answers.shift() ?? '' })
+  })
+  http.load(lazyPlayable(['one']))
+  const file = await http.resolveFile(ID, 0)
+  assert.ok(file)
+  assert.deepEqual(await bytes(file.createReadStream(10, 19)), DATA.subarray(10, 20))
+  assert.equal(answers.length, 0)
+})
+
+test('a track whose file can’t be found fails with the plugin’s message, and is tried again next time', async () => {
+  let fail = true
+  const http = new HttpSource('http://127.0.0.1:1/media/token', {
+    allowPrivate: true,
+    resolveTrack: async () => {
+      if (fail) throw new SourceError('KHInsider has no file for that track.')
+      return { url: `${base}/song.mp3` }
+    }
+  })
+  http.load(lazyPlayable(['one']))
+  await assert.rejects(http.resolveFile(ID, 0), /no file for that track/)
+  fail = false
+  assert.equal((await http.resolveFile(ID, 0))?.length, DATA.length)
+
+  const nobody = source()
+  nobody.load(lazyPlayable(['one']))
+  await assert.rejects(nobody.resolveFile(ID, 0), SourceError)
+})

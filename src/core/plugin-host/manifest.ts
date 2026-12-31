@@ -1,7 +1,7 @@
 import type { PluginKind, SourceCategory } from '../../shared/types.ts'
 import { HLS_MIME } from '../hls.ts'
 import { chartRef } from '../providers/chart-match.ts'
-import type { HttpTrack, ProviderAlbum } from '../providers/types.ts'
+import type { HttpTrack, ProviderAlbum, ResolvedTrack } from '../providers/types.ts'
 
 /**
  * Plugins add sources. Users import a repository (a JSON manifest listing plugins); each plugin is a
@@ -112,6 +112,8 @@ const MAX_CATEGORIES = 20
 const MAX_OPTIONS = 10
 const MAX_RESULTS = 100
 const MAX_STREAM_ID = 300
+/** A track's `ref` is often a page address, which can be long. */
+const MAX_TRACK_REF = 2000
 const MAX_STREAM_TRACKS = 500
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -362,10 +364,43 @@ export interface StreamAlbum {
   tracks: HttpTrack[]
 }
 
+/** A track's `ref` exactly as given (it goes back to the plugin), or undefined when it is too long or not text. */
+function trackRef(value: unknown): string | undefined {
+  return typeof value === 'string' && value.length <= MAX_TRACK_REF && /^[^\p{Cc}]+$/u.test(value) ? value : undefined
+}
+
+/** An https URL with no port or sign-in on one of the manifest's hosts, or undefined. */
+function declaredUrl(raw: unknown, manifest: PluginManifest): string | undefined {
+  try {
+    const parsed = new URL(String(raw))
+    if (
+      parsed.protocol === 'https:' &&
+      parsed.port === '' &&
+      !parsed.username &&
+      !parsed.password &&
+      hostAllowed(parsed.hostname, manifest.hosts)
+    )
+      return parsed.toString()
+  } catch {
+    // unusable URL
+  }
+  return undefined
+}
+
+/** The headers of {@link HTTP_HEADERS} with printable values; anything else is dropped. */
+function allowedHeaders(raw: unknown): Record<string, string> | undefined {
+  if (!isRecord(raw)) return undefined
+  const entries = Object.entries(raw).filter(
+    (pair): pair is [string, string] =>
+      HTTP_HEADERS.has(pair[0].toLowerCase()) && typeof pair[1] === 'string' && HEADER_VALUE.test(pair[1])
+  )
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined
+}
+
 /**
  * Turns the answer of a stream plugin's `open` into tracks. Each track's URL must be https with no port, on a host
  * the manifest declares (redirects from there may go anywhere public: see HttpSource). Headers are limited to
- * {@link HTTP_HEADERS}.
+ * {@link HTTP_HEADERS}. A track may come with a `ref` instead of a URL: its file is asked for (`resolve`) when it plays.
  */
 export function sanitizeStreamAlbum(raw: unknown, manifest: PluginManifest): StreamAlbum {
   if (!isRecord(raw) || !Array.isArray(raw.tracks))
@@ -374,41 +409,19 @@ export function sanitizeStreamAlbum(raw: unknown, manifest: PluginManifest): Str
   for (const item of raw.tracks.slice(0, MAX_STREAM_TRACKS)) {
     if (!isRecord(item)) continue
     const title = text(item.title, 300)
-    let url: string | undefined
-    try {
-      const parsed = new URL(String(item.url))
-      if (
-        parsed.protocol === 'https:' &&
-        parsed.port === '' &&
-        !parsed.username &&
-        !parsed.password &&
-        hostAllowed(parsed.hostname, manifest.hosts)
-      )
-        url = parsed.toString()
-    } catch {
-      // unusable URL
-    }
-    if (!title || !url) continue
+    const url = item.url === undefined ? undefined : declaredUrl(item.url, manifest)
+    const ref = item.url === undefined ? trackRef(item.ref) : undefined
+    if (!title || (!url && !ref)) continue
 
-    let headers: Record<string, string> | undefined
-    if (isRecord(item.headers)) {
-      const entries = Object.entries(item.headers).filter(
-        (pair): pair is [string, string] =>
-          HTTP_HEADERS.has(pair[0].toLowerCase()) && typeof pair[1] === 'string' && HEADER_VALUE.test(pair[1])
-      )
-      if (entries.length > 0) headers = Object.fromEntries(entries)
-    }
     const duration = count(item.duration)
+    const mime = typeof item.mime === 'string' ? item.mime.toLowerCase() : undefined
     tracks.push({
       title,
       artist: text(item.artist, 120),
-      url,
-      headers,
+      ...(url ? { url, headers: allowedHeaders(item.headers) } : { ref }),
       duration: duration !== undefined && duration <= 86_400 ? duration : undefined,
-      mime:
-        typeof item.mime === 'string' && (AUDIO_MIME.test(item.mime) || item.mime.toLowerCase() === HLS_MIME)
-          ? item.mime.toLowerCase()
-          : undefined,
+      // A track found later is a plain file: an HLS one would need to be known when the album opens.
+      mime: mime && (AUDIO_MIME.test(mime) || (url && mime === HLS_MIME)) ? mime : undefined,
       format: text(item.format, 8)?.toUpperCase()
     })
   }
@@ -419,4 +432,12 @@ export function sanitizeStreamAlbum(raw: unknown, manifest: PluginManifest): Str
     coverUrl: httpsUrl(raw.artwork),
     tracks
   }
+}
+
+/** Turns the answer of a stream plugin's `resolve` into a track's file, checked like a track of `open`. */
+export function sanitizeResolvedTrack(raw: unknown, manifest: PluginManifest): ResolvedTrack {
+  const url = isRecord(raw) ? declaredUrl(raw.url, manifest) : undefined
+  if (!isRecord(raw) || !url) throw new PluginError(`${manifest.name} didn’t find that track’s file.`)
+  const mime = typeof raw.mime === 'string' ? raw.mime.toLowerCase() : undefined
+  return { url, headers: allowedHeaders(raw.headers), mime: mime && AUDIO_MIME.test(mime) ? mime : undefined }
 }

@@ -14,7 +14,7 @@ import {
   wantedFromRef
 } from './chart-match.ts'
 import { TorznabError } from './torznab.ts'
-import type { MusicProvider, Playable, ProviderAlbum, ProviderResults } from './types.ts'
+import type { MusicProvider, Playable, ProviderAlbum, ProviderResults, ResolvedTrack } from './types.ts'
 
 const log = logger('search')
 
@@ -31,6 +31,8 @@ const RESULT_ID = /^[a-z0-9-]{1,40}:[a-f0-9]{24}$/
 const CHART_ATTEMPTS = 3
 /** How long a chart entry with only a close match waits for a sure one before playing the close one. */
 const CLOSE_MATCH_WAIT_MS = 3000
+/** Finding one track's file (see HttpTrack.ref): the player is waiting on it. */
+const RESOLVE_TIMEOUT_MS = 15_000
 /** How long a chart page is kept, so reopening Explore or switching back to a category doesn't fetch it again. */
 const BROWSE_CACHE_MS = 10 * 60_000
 const MAX_BROWSE_CACHE = 200
@@ -285,6 +287,21 @@ export class ProviderRegistry {
     } catch (err) {
       if (err instanceof SourceError) throw err
       throw new SourceError(userMessage(err, entry.provider.name))
+    }
+  }
+
+  /** The file of an http track that came with a `ref`, from the provider that listed it. */
+  async resolveTrack(providerId: string, ref: string): Promise<ResolvedTrack> {
+    const provider = this.provider(providerId)
+    if (!provider?.resolveTrack) {
+      throw new SourceError('The plugin this track came from is off: turn it on in Settings → Plugins to play it.')
+    }
+    const resolve = provider.resolveTrack.bind(provider)
+    try {
+      return await timed(`resolve ${providerId}`, () => resolve(ref, AbortSignal.timeout(RESOLVE_TIMEOUT_MS)))
+    } catch (err) {
+      if (err instanceof SourceError) throw err
+      throw new SourceError(userMessage(err, provider.name))
     }
   }
 

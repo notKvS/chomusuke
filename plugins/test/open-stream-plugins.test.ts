@@ -8,6 +8,7 @@ import { afterEach, test } from 'node:test'
 import {
   type PluginManifest,
   parseRepository,
+  sanitizeResolvedTrack,
   sanitizeStreamAlbum,
   sanitizeStreamResults
 } from '../../src/core/plugin-host/manifest.ts'
@@ -171,7 +172,7 @@ test('KHInsider: durations and the file pick prefer FLAC', () => {
   assert.equal(pickFile({}), undefined)
 })
 
-test('KHInsider: search finds albums, and open resolves each track, skipping the ones without a file', async () => {
+test('KHInsider: search finds albums, open lists the tracks at once, and resolve finds a track’s file', async () => {
   stubFetch([
     [
       /\/api\/search\?q=zelda/,
@@ -191,6 +192,7 @@ test('KHInsider: search finds albums, and open resolves each track, skipping the
     [[JSON.stringify({ id: KH_ALBUM }), undefined, 'Zelda OST']]
   )
 
+  const TITLE = `${KH_ALBUM}/01.%2520Title.mp3`
   stubFetch([
     [
       /\/api\/album\?/,
@@ -199,26 +201,37 @@ test('KHInsider: search finds albums, and open resolves each track, skipping the
           name: 'Zelda OST',
           composers: ['Koji Kondo'],
           coverUrl: 'https://vgmtreasurechest.com/cover.jpg',
+          availableFormats: ['MP3', 'FLAC'],
           tracks: [
-            { url: `${KH_ALBUM}/01.%2520Title.mp3`, title: 'Title', duration: '2:05' },
-            { url: `${KH_ALBUM}/02.%2520Missing.mp3`, title: 'Missing', duration: '1:00' },
-            { url: `${KH_ALBUM}/03.%2520Field.mp3`, title: 'Field', duration: '3:00' }
+            { url: TITLE, title: 'Title', duration: '2:05' },
+            { url: `${KH_ALBUM}/02.%2520Field.mp3`, title: 'Field', duration: '3:00' },
+            { title: 'No page' }
           ]
         }
       }
-    ],
-    [/Missing/, { status: 500 }],
-    [/Title/, { json: { flac: KH_FILE, mp3: 'https://lambda.vgmtreasurechest.com/a.mp3' } }],
-    [/Field/, { json: { mp3: 'https://lambda.vgmtreasurechest.com/03.mp3' } }]
+    ]
   ])
   const album = sanitizeStreamAlbum(await khinsider.open({ id: KH_ALBUM, options: {} }), manifestOf('khinsider'))
+  assert.equal(requested.length, 1, 'one request, however long the album')
   assert.equal(new URL(requested[0]).searchParams.get('url'), KH_ALBUM)
   assert.deepEqual(
-    album.tracks.map(t => [t.title, t.artist, t.format, t.mime, t.duration]),
+    album.tracks.map(t => [t.title, t.artist, t.ref, t.url, t.format, t.duration]),
     [
-      ['Title', 'Koji Kondo', 'FLAC', 'audio/flac', 125],
-      ['Field', 'Koji Kondo', 'MP3', 'audio/mpeg', 180]
+      ['Title', 'Koji Kondo', TITLE, undefined, 'FLAC', 125],
+      ['Field', 'Koji Kondo', `${KH_ALBUM}/02.%2520Field.mp3`, undefined, 'FLAC', 180]
     ]
   )
   assert.equal(album.coverUrl, 'https://vgmtreasurechest.com/cover.jpg')
+
+  stubFetch([
+    [/Title/, { json: { flac: KH_FILE, mp3: 'https://lambda.vgmtreasurechest.com/a.mp3' } }],
+    [/Field/, { json: { mp3: 'https://lambda.vgmtreasurechest.com/02.mp3' } }],
+    [/Missing/, { json: {} }]
+  ])
+  const flac = sanitizeResolvedTrack(await khinsider.resolve({ ref: TITLE, options: {} }), manifestOf('khinsider'))
+  assert.equal(new URL(requested[0]).searchParams.get('url'), TITLE)
+  assert.deepEqual(flac, { url: KH_FILE, headers: undefined, mime: 'audio/flac' })
+  const mp3 = await khinsider.resolve({ ref: `${KH_ALBUM}/02.%2520Field.mp3`, options: {} })
+  assert.equal(mp3.mime, 'audio/mpeg')
+  await assert.rejects(khinsider.resolve({ ref: `${KH_ALBUM}/03.Missing.mp3`, options: {} }), /no file/)
 })

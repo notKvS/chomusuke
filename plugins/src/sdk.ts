@@ -81,11 +81,17 @@ export interface StreamResult {
   tags?: string[]
 }
 
-/** One playable track. `url` must be https, without a port, on a host the manifest declares (it may redirect anywhere public). */
+/**
+ * One playable track. `url` must be https, without a port, on a host the manifest declares (it may redirect anywhere
+ * public). When finding the file takes a request per track, leave `url` out and give a `ref` instead: the app asks
+ * `resolve` for the file when the track is played, so a long album opens at once.
+ */
 export interface StreamTrack {
   title: string
   artist?: string
-  url: string
+  url?: string
+  /** For a track without a `url`: what `resolve` needs to find its file (up to 2000 characters). */
+  ref?: string
   /** Sent with the audio requests: only User-Agent, Referer, Origin, Accept-Language, Cookie and Authorization. */
   headers?: Record<string, string>
   /** Seconds */
@@ -97,6 +103,15 @@ export interface StreamTrack {
   mime?: string
   /** Short label for the track list, e.g. MP3 */
   format?: string
+}
+
+/** What `resolve` returns: a track's file, a plain audio file (not an HLS playlist), checked like a track's `url`. */
+export interface StreamFile {
+  url: string
+  /** Sent with the audio requests: only User-Agent, Referer, Origin, Accept-Language, Cookie and Authorization. */
+  headers?: Record<string, string>
+  /** An `audio/*` type, for when the server's own Content-Type says nothing useful. */
+  mime?: string
 }
 
 /** What `open` returns: up to 500 tracks (one for a single song). */
@@ -116,4 +131,6 @@ export interface StreamPlugin {
   search(context: { query: string; page?: number; options: Options }): Promise<Paged<StreamResult>>
   browse?(context: { category: string; page?: number; options: Options }): Promise<Paged<StreamResult>>
   open(context: { id: string; options: Options }): Promise<StreamAlbum>
+  /** The file of a track `open` gave with a `ref`; needed only when it does. */
+  resolve?(context: { ref: string; options: Options }): Promise<StreamFile>
 }

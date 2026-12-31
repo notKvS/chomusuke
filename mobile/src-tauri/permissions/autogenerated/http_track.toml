@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-http-track"
+description = "Enables the http_track command without any pre-configured scope."
+commands.allow = ["http_track"]
+
+[[permission]]
+identifier = "deny-http-track"
+description = "Denies the http_track command without any pre-configured scope."
+commands.deny = ["http_track"]

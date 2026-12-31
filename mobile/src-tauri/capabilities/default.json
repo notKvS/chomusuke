@@ -9,6 +9,7 @@
     "allow-torrent-stats",
     "allow-media-base",
     "allow-http-album",
+    "allow-http-track",
     "allow-http-base",
     "allow-fixture-magnet",
     "player:default",

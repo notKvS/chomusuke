@@ -9,7 +9,7 @@ use librqbit::{
 use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
 use serde::{Deserialize, Serialize};
 
-use crate::http_source::{HttpAlbums, HttpFile, Policy};
+use crate::http_source::{HttpAlbums, HttpFile, OnPending, Policy};
 
 /// Same table as `MEDIA_TYPES` in src/core/torrent-album.ts: the files that are served.
 pub const MEDIA_TYPES: [(&str, &str); 12] = [
@@ -157,6 +157,16 @@ impl Engine {
     /// Opens an http album: its files are fetched from the plugin's URLs when the player asks for them.
     pub fn http_album(&self, id: String, files: Vec<HttpFile>) -> Result<(), String> {
         self.http_albums.insert(id, files)
+    }
+
+    /// The link of an http track that came without one, found by its plugin (`None`: it couldn't be).
+    pub fn http_track(&self, id: &str, index: usize, file: Option<HttpFile>) -> Result<(), String> {
+        self.http_albums.resolve(id, index, file)
+    }
+
+    /// Called when the player asks for an http track without its link, so the page looks it up.
+    pub fn on_http_pending(&self, on_pending: OnPending) {
+        self.http_albums.set_on_pending(on_pending);
     }
 
     #[cfg(feature = "fixture")]

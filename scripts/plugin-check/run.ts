@@ -6,6 +6,7 @@ import {
   hostAllowed,
   type PluginManifest,
   sanitizeChartEntries,
+  sanitizeResolvedTrack,
   sanitizeResults,
   sanitizeStreamAlbum,
   sanitizeStreamResults
@@ -81,6 +82,7 @@ interface LoadedPlugin {
   browse?(context: { category: string; options: Record<string, unknown> }): Promise<Paged>
   search?(context: { query: string; options: Record<string, unknown> }): Promise<Paged>
   open?(context: { id: string; options: Record<string, unknown> }): Promise<unknown>
+  resolve?(context: { ref?: string; options: Record<string, unknown> }): Promise<unknown>
 }
 
 const listOf = (paged: unknown): unknown =>
@@ -245,7 +247,16 @@ export async function checkPlugin(
       },
       value => `${value.tracks.length} tracks`
     )
-    const track = album?.tracks[0]
+    const first = album?.tracks[0]
+    if (!first) return results
+    // A track that came with a `ref` has its file found the way the app does when it plays.
+    const track = first.url
+      ? { url: first.url, headers: first.headers, mime: first.mime }
+      : await step(
+          'resolve',
+          async () => sanitizeResolvedTrack(await loaded.resolve?.({ ref: first.ref, options }), manifest),
+          value => value.url
+        )
     if (!track) return results
     const hls = isHlsType(track.mime)
     await step(

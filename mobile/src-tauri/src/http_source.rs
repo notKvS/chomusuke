@@ -9,8 +9,11 @@
 //
 // A track that is an HLS playlist (hls.rs) is the one thing cached: its pieces are fetched like audio files, one request
 // each, through the same checks. The player gets the playlist with every piece pointing back at this server.
+//
+// A track may come without its link (an empty `url`): its plugin finds the file only when it is played. Then the player's
+// request asks the page for it (`on_pending`) and waits until the page gives it (`resolve`).
 use std::{
-    collections::{HashMap, VecDeque},
+    collections::{HashMap, HashSet, VecDeque},
     net::{IpAddr, Ipv4Addr, SocketAddr},
     sync::{Arc, Mutex},
     time::{Duration, Instant},
@@ -25,6 +28,8 @@ use futures_util::{StreamExt, stream};
 use reqwest::{Url, redirect};
 use serde::Deserialize;
 
+use tokio::sync::Notify;
+
 use crate::hls::{self, HLS_MIME, MAX_PLAYLIST_BYTES, Playlist};
 
 const MAX_ALBUMS: usize = 50;
@@ -35,6 +40,8 @@ const MAX_HEADER_VALUE: usize = 2000;
 /// Waiting for the server to start answering; the body itself can take as long as the song plays.
 const HEADERS_TIMEOUT: Duration = Duration::from_secs(20);
 const PLAYLIST_TTL: Duration = Duration::from_secs(10 * 60);
+/// How long a request for a track without its link waits for the page to find it.
+const RESOLVE_TIMEOUT: Duration = Duration::from_secs(20);
 /// The only request headers a plugin may attach to its tracks.
 const TRACK_HEADERS: [&str; 6] = [
     "user-agent",
@@ -66,6 +73,7 @@ impl Policy {
 
 #[derive(Clone, Deserialize)]
 pub struct HttpFile {
+    /// Empty for a track whose link the page finds when it is played (see [`HttpAlbums::resolve`]).
     pub url: String,
     #[serde(default)]
     pub headers: Vec<(String, String)>,
@@ -88,7 +96,17 @@ pub struct HttpAlbums {
     albums: Mutex<VecDeque<(String, Arc<Vec<HttpFile>>)>>,
     /// The playlists of HLS tracks, by album and file index; they go when their album does.
     playlists: Mutex<HashMap<(String, usize), Arc<CachedPlaylist>>>,
+    /// Told when a track without its link is asked for: the page then looks it up.
+    on_pending: Mutex<Option<OnPending>>,
+    /// Tracks without their link that the page was asked for, so it is asked once.
+    asked: Mutex<HashSet<(String, usize)>>,
+    /// Tracks whose link the page couldn't find: the waiting request fails at once.
+    failed: Mutex<HashSet<(String, usize)>>,
+    /// Wakes the requests waiting for a link after every [`HttpAlbums::resolve`].
+    resolved: Notify,
 }
+
+pub type OnPending = Arc<dyn Fn(&str, usize) + Send + Sync>;
 
 impl HttpAlbums {
     pub fn new(policy: Policy) -> Self {
@@ -96,6 +114,97 @@ impl HttpAlbums {
             policy,
             albums: Mutex::new(VecDeque::new()),
             playlists: Mutex::new(HashMap::new()),
+            on_pending: Mutex::new(None),
+            asked: Mutex::new(HashSet::new()),
+            failed: Mutex::new(HashSet::new()),
+            resolved: Notify::new(),
+        }
+    }
+
+    pub fn set_on_pending(&self, on_pending: OnPending) {
+        *self.on_pending.lock().unwrap_or_else(|e| e.into_inner()) = Some(on_pending);
+    }
+
+    /// Gives the link of a track that came without one (`None`: the page couldn't find it). The file is checked like
+    /// the album's, and is a plain file: an HLS track has to be known when the album opens.
+    pub fn resolve(&self, id: &str, index: usize, file: Option<HttpFile>) -> Result<(), String> {
+        let key = (id.to_owned(), index);
+        match file {
+            None => {
+                self.failed
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .insert(key);
+            }
+            Some(file) => {
+                if file.url.is_empty() || file.mime == HLS_MIME {
+                    return Err("A track's file must be a plain audio link.".into());
+                }
+                check_file(&file, self.policy)?;
+                let mut albums = self.albums.lock().unwrap_or_else(|e| e.into_inner());
+                let Some((_, files)) = albums.iter_mut().find(|(known, _)| known == id) else {
+                    return Err("That album isn't open any more.".into());
+                };
+                if !files.get(index).is_some_and(|f| f.url.is_empty()) {
+                    return Err("That track already has its file.".into());
+                }
+                let mut updated = (**files).clone();
+                updated[index] = file;
+                *files = Arc::new(updated);
+            }
+        }
+        self.resolved.notify_waiters();
+        Ok(())
+    }
+
+    /// The file of a track without its link once the page found it; `None` when it couldn't, or took too long.
+    async fn wait_for_link(&self, id: &str, index: usize) -> Option<HttpFile> {
+        let key = (id.to_owned(), index);
+        let deadline = tokio::time::Instant::now() + RESOLVE_TIMEOUT;
+        let first_ask = self
+            .asked
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(key.clone());
+        if first_ask {
+            let on_pending = self
+                .on_pending
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .clone();
+            if let Some(on_pending) = on_pending {
+                on_pending(id, index);
+            }
+        }
+        loop {
+            // Listening before looking, so a link given in between isn't missed.
+            let notified = self.resolved.notified();
+            tokio::pin!(notified);
+            notified.as_mut().enable();
+            let file = self.file(id, index)?;
+            if !file.url.is_empty() {
+                return Some(file);
+            }
+            if self
+                .failed
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .remove(&key)
+            {
+                // Playing it again later asks the page again.
+                self.asked
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .remove(&key);
+                return None;
+            }
+            if tokio::time::timeout_at(deadline, notified).await.is_err() {
+                self.asked
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .remove(&key);
+                return None;
+            }
         }
     }
 
@@ -113,8 +222,16 @@ impl HttpAlbums {
         }
         let mut albums = self.albums.lock().unwrap_or_else(|e| e.into_inner());
         albums.retain(|(known, _)| *known != id);
-        // The files may differ from the album this replaces, and so may the playlists.
+        // The files may differ from the album this replaces, and so may the playlists and the links asked for.
         self.forget_playlists(&id);
+        self.asked
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .retain(|(known, _)| *known != id);
+        self.failed
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .retain(|(known, _)| *known != id);
         albums.push_back((id, Arc::new(files)));
         if albums.len() > MAX_ALBUMS
             && let Some((evicted, _)) = albums.pop_front()
@@ -176,9 +293,15 @@ impl HttpAlbums {
     /// file nobody registered and 502 for everything the upstream or the checks refuse. A file that is an HLS playlist
     /// is answered with the playlist, its pieces rewritten to `<base>/<id>/<index>/<n>` (see [`Self::serve_part`]).
     pub async fn serve(&self, base: &str, id: &str, index: usize, range: Option<&str>) -> Response {
-        let Some(file) = self.file(id, index) else {
+        let Some(mut file) = self.file(id, index) else {
             return StatusCode::NOT_FOUND.into_response();
         };
+        if file.url.is_empty() {
+            let Some(found) = self.wait_for_link(id, index).await else {
+                return StatusCode::BAD_GATEWAY.into_response();
+            };
+            file = found;
+        }
         if file.mime == HLS_MIME || self.cached(id, index).is_some() {
             return self.serve_playlist(base, id, index, &file).await;
         }
@@ -471,9 +594,12 @@ fn is_media_type(mime: &str) -> bool {
 }
 
 fn check_file(file: &HttpFile, policy: Policy) -> Result<(), String> {
-    let url = Url::parse(&file.url).map_err(|_| "A track's link isn't a URL.".to_string())?;
-    if policy.public_only() {
-        check_url(&url)?;
+    // A track without its link gets it later, through the same check (see `HttpAlbums::resolve`).
+    if !file.url.is_empty() {
+        let url = Url::parse(&file.url).map_err(|_| "A track's link isn't a URL.".to_string())?;
+        if policy.public_only() {
+            check_url(&url)?;
+        }
     }
     if file.mime != HLS_MIME && !is_media_type(&file.mime) {
         return Err(format!(
@@ -854,6 +980,96 @@ mod tests {
         assert_eq!(headers[header::CONTENT_LENGTH], "100");
         assert!(!headers.contains_key(header::CONTENT_RANGE));
         assert_eq!(body.len(), 100);
+    }
+
+    /// An album of one track that came without its link; `asked` hears every time the page is asked for it.
+    fn pending_album() -> (
+        Arc<HttpAlbums>,
+        tokio::sync::mpsc::UnboundedReceiver<(String, usize)>,
+    ) {
+        let albums = Arc::new(local());
+        albums.insert(ID.into(), vec![file("")]).unwrap();
+        let (tell, asked) = tokio::sync::mpsc::unbounded_channel();
+        albums.set_on_pending(Arc::new(move |id, index| {
+            let _ = tell.send((id.to_owned(), index));
+        }));
+        (albums, asked)
+    }
+
+    #[tokio::test]
+    async fn a_track_without_its_link_asks_the_page_and_plays_once_it_comes() {
+        let addr = spawn(Router::new().route("/a.mp3", get(ranged))).await;
+        let (albums, mut asked) = pending_album();
+        let answering = albums.clone();
+        tokio::spawn(async move {
+            let (id, index) = asked.recv().await.unwrap();
+            assert_eq!((id.as_str(), index), (ID, 0));
+            answering
+                .resolve(&id, index, Some(file(&format!("http://{addr}/a.mp3"))))
+                .unwrap();
+        });
+
+        let (status, headers, _) = fetch(&albums, 0, Some("bytes=10-19")).await;
+        assert_eq!(status, StatusCode::PARTIAL_CONTENT);
+        assert_eq!(headers[header::CONTENT_RANGE], "bytes 10-19/100");
+        // Found once, it plays straight away the next time.
+        assert_eq!(
+            fetch(&albums, 0, Some("bytes=10-19")).await.0,
+            StatusCode::PARTIAL_CONTENT
+        );
+    }
+
+    #[tokio::test]
+    async fn a_link_the_page_cant_find_fails_the_request_and_is_asked_for_again_next_time() {
+        let (albums, mut asked) = pending_album();
+        let answering = albums.clone();
+        tokio::spawn(async move {
+            while let Some((id, index)) = asked.recv().await {
+                answering.resolve(&id, index, None).unwrap();
+            }
+        });
+        assert_eq!(fetch(&albums, 0, None).await.0, StatusCode::BAD_GATEWAY);
+        assert_eq!(fetch(&albums, 0, None).await.0, StatusCode::BAD_GATEWAY);
+    }
+
+    #[test]
+    fn a_link_from_the_page_is_checked() {
+        let albums = HttpAlbums::new(Policy::Public);
+        albums
+            .insert(ID.into(), vec![file(""), file("https://example.com/b.mp3")])
+            .unwrap();
+        let hls = HttpFile {
+            mime: HLS_MIME.into(),
+            ..file("https://example.com/a.m3u8")
+        };
+        assert!(albums.resolve(ID, 0, Some(hls)).is_err(), "HLS");
+        assert!(
+            albums
+                .resolve(ID, 0, Some(file("http://example.com/a.mp3")))
+                .is_err(),
+            "plain http"
+        );
+        assert!(albums.resolve(ID, 0, Some(file(""))).is_err(), "no link");
+        assert!(
+            albums
+                .resolve(ID, 1, Some(file("https://example.com/c.mp3")))
+                .is_err(),
+            "has one"
+        );
+        assert!(
+            albums
+                .resolve(
+                    &ID.replace('0', "f"),
+                    0,
+                    Some(file("https://example.com/a.mp3"))
+                )
+                .is_err()
+        );
+        assert!(
+            albums
+                .resolve(ID, 0, Some(file("https://example.com/a.mp3")))
+                .is_ok()
+        );
     }
 
     type Seen = Arc<Mutex<Vec<HeaderMap>>>;

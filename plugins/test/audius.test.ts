@@ -69,7 +69,7 @@ test('open gives one track whose stream URL is on the declared host', async () =
   assert.match(requested[0], /\/v1\/tracks\/D7KyD\?app_name=/)
   const album = sanitizeStreamAlbum(opened, manifest)
   assert.equal(album.tracks.length, 1)
-  assert.match(album.tracks[0].url, /^https:\/\/api\.audius\.co\/v1\/tracks\/D7KyD\/stream\?app_name=/)
+  assert.match(album.tracks[0].url ?? '', /^https:\/\/api\.audius\.co\/v1\/tracks\/D7KyD\/stream\?app_name=/)
   assert.equal(album.tracks[0].duration, 187)
   assert.equal(album.coverUrl, 'https://cdn.example/big.jpg')
 })

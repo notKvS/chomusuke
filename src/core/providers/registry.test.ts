@@ -545,3 +545,18 @@ test('the same song from several stream sources shows once, from the first sourc
   await registry.open(fallback)
   assert.deepEqual(saavn.opened, ['js'])
 })
+
+test('a track’s file is found by the provider that listed it, and a provider that is off says so', async () => {
+  const registry = new ProviderRegistry()
+  registry.setProviders([
+    fakeProvider('stream', { resolveTrack: async ref => ({ url: `https://cdn.example/${ref}.flac` }) }),
+    fakeProvider('broken', {
+      resolveTrack: async () => {
+        throw new Error('socket hang up at http://secret')
+      }
+    })
+  ])
+  assert.deepEqual(await registry.resolveTrack('stream', 'one'), { url: 'https://cdn.example/one.flac' })
+  await assert.rejects(registry.resolveTrack('broken', 'one'), /Couldn't reach BROKEN\./)
+  await assert.rejects(registry.resolveTrack('gone', 'one'), /is off/)
+})

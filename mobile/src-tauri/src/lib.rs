@@ -8,7 +8,9 @@ mod stream;
 
 use engine::{AddError, AddSource, Engine, TorrentMeta, TorrentStats};
 use http_source::HttpFile;
-use tauri::{Manager, State};
+use std::sync::Arc;
+
+use tauri::{Emitter, Manager, State};
 
 #[tauri::command]
 async fn torrent_add(
@@ -36,6 +38,16 @@ fn media_base(engine: State<'_, Engine>) -> String {
 #[tauri::command]
 fn http_album(id: String, files: Vec<HttpFile>, engine: State<'_, Engine>) -> Result<(), String> {
     engine.http_album(id, files)
+}
+
+#[tauri::command]
+fn http_track(
+    id: String,
+    index: usize,
+    file: Option<HttpFile>,
+    engine: State<'_, Engine>,
+) -> Result<(), String> {
+    engine.http_track(&id, index, file)
 }
 
 #[tauri::command]
@@ -80,6 +92,11 @@ pub fn run() {
         .setup(|app| {
             let dir = app.path().app_cache_dir()?.join("torrents");
             let engine = tauri::async_runtime::block_on(Engine::start(&dir))?;
+            // The page looks up the link of a track that came without one (mobile/ui/http-albums.ts).
+            let handle = app.handle().clone();
+            engine.on_http_pending(Arc::new(move |id, index| {
+                let _ = handle.emit("http-pending", (id, index));
+            }));
             app.manage(engine);
             Ok(())
         })
@@ -89,6 +106,7 @@ pub fn run() {
             torrent_stats,
             media_base,
             http_album,
+            http_track,
             http_base,
             #[cfg(feature = "fixture")]
             fixture_magnet,

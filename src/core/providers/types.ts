@@ -31,6 +31,8 @@ export interface MusicProvider {
   /** `page` starts at 1; later pages are only asked for when the previous one said `hasMore`. */
   search(query: string, signal: AbortSignal, page?: number): Promise<ProviderResults>
   open(album: ProviderAlbum, signal?: AbortSignal): Promise<Playable>
+  /** The file of an http track that came with a `ref` instead of a `url`, asked for when the track is played. */
+  resolveTrack?(ref: string, signal?: AbortSignal): Promise<ResolvedTrack>
   /** Categories for the Explore page (trending, genres, formats…). Omit if the source can't be browsed. */
   readonly categories?: SourceCategory[]
   /** `region`: a country code (or "" for worldwide) to use instead of the saved one, for charts that have a `region`. */
@@ -96,12 +98,17 @@ export interface TorrentPlayable {
   startAt?: { title: string; artist?: string }
 }
 
-/** One track of an http album: an https audio file the stream server proxies (with Range) to the player. */
+/**
+ * One track of an http album: an https audio file the stream server proxies (with Range) to the player. It has a
+ * `url`, or a `ref` its provider turns into one (`resolveTrack`) only when the track is played.
+ */
 export interface HttpTrack {
   title: string
   artist?: string
   /** https audio URL; redirects are followed (public hosts only) */
-  url: string
+  url?: string
+  /** For a track without a `url`: what its provider's `resolveTrack` needs to find the file. */
+  ref?: string
   /** Extra request headers for the upstream, e.g. User-Agent or Referer (allow-list: manifest.ts HTTP_HEADERS) */
   headers?: Record<string, string>
   /** Seconds */
@@ -109,6 +116,13 @@ export interface HttpTrack {
   /** audio/* type, for when the upstream's own Content-Type says nothing useful; HLS_MIME when `url` is an HLS playlist */
   mime?: string
   format?: string
+}
+
+/** What `resolveTrack` gives for a track's `ref`: its file, a plain audio file (never an HLS playlist). */
+export interface ResolvedTrack {
+  url: string
+  headers?: Record<string, string>
+  mime?: string
 }
 
 export interface HttpPlayable {

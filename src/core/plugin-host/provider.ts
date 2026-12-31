@@ -11,6 +11,7 @@ import {
   PluginError,
   type PluginManifest,
   sanitizeChartEntries,
+  sanitizeResolvedTrack,
   sanitizeResults,
   sanitizeStreamAlbum,
   sanitizeStreamResults
@@ -18,7 +19,7 @@ import {
 
 const log = logger('plugins')
 
-export type PluginMethod = 'test' | 'search' | 'browse' | 'open'
+export type PluginMethod = 'test' | 'search' | 'browse' | 'open' | 'resolve'
 
 /** Runs a plugin's code (in production: a sandboxed worker, see host.ts). */
 export interface PluginRuntime {
@@ -210,6 +211,16 @@ function createStreamProvider(
           coverUrl: opened.coverUrl ?? album.artwork,
           tracks: opened.tracks
         }
+      } catch (err) {
+        if (err instanceof PluginError) throw new SourceError(err.message)
+        throw err
+      }
+    },
+
+    async resolveTrack(ref, signal) {
+      assertConfigured(manifest, options)
+      try {
+        return sanitizeResolvedTrack(await runtime.call('resolve', { ref, options }, signal), manifest)
       } catch (err) {
         if (err instanceof PluginError) throw new SourceError(err.message)
         throw err
